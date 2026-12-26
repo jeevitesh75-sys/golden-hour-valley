@@ -34,8 +34,8 @@
 <body>
 <div id="msg">Growing the valley…</div>
 <div id="quality"><button data-q="auto">Auto</button><button data-q="low">Low</button><button data-q="med">Med</button><button data-q="high">High</button><span id="fps"></span></div>
-<div id="tools"><button id="bNight">🌙 Night</button><button id="bSound">🔊 Sound on</button></div>
-<div id="help">WASD / arrows move · Shift sprint · Space jump / swim up · drag to look · scroll zoom · V visor · R sword · N night</div>
+<div id="tools"><button id="bNight">🌙 Night</button><button id="bKneel">🛡️ Kneel</button><button id="bSound">🔊 Sound on</button></div>
+<div id="help">WASD / arrows move · Shift sprint · Space jump / swim up · drag to look · scroll zoom · V visor · R sword · N night · K kneel</div>
 <div id="stick" class="pad"><div id="nub"></div></div>
 <div id="btns" class="pad"><button id="bJump">JUMP</button><button id="bRun">RUN</button><button id="bVisor">VISOR</button><button id="bSword">SWORD</button></div>
 <script type="module">
@@ -1631,7 +1631,7 @@ varying vec3 vP,vN,vC; varying vec2 vUv;
 void main(){ mat4 B=BONE; vec4 w=B*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(B)*normal); vUv=uv; vC=color;
   gl_Position=projectionMatrix*viewMatrix*w; }`;
 const F_KN=G_COMMON+`
-uniform sampler2D uMap, uPaint; uniform vec3 uCol; uniform float uMetal, uRough, uBump, uTile, uWet, uGrime, uUsePaint, uFray;
+uniform sampler2D uMap, uPaint; uniform vec3 uCol; uniform float uMetal, uRough, uBump, uTile, uWet, uGrime, uUsePaint, uFray, uRust;
 varying vec3 vP,vN,vC; varying vec2 vUv;
 vec3 env(vec3 r, float rough){
   float y=r.y, s=pow(max(dot(normalize(r.xz+.0001),normalize(uSun.xz)),0.),2.);
@@ -1654,9 +1654,11 @@ void main(){
   vec3 g=sign(det)*(hx*r1+hy*r2); if(abs(det)>1e-12) N=normalize(abs(det)*N-g);
   vec3 alb=uCol*vC*(.45+1.1*t.r);
   if(uUsePaint>.5){ vec4 pc=texture(uPaint,vUv); alb=pc.rgb*(.75+.5*t.r); }
+  float stain=smoothstep(.48,.66,texture(uNoise,vUv*1.9+.17).r*.7+texture(uNoise,vUv*6.3).a*.3)*uRust;
+  alb=mix(alb,vec3(.115,.012,.006),stain*.85);
   float grime=t.a*uGrime;
   alb=mix(alb,vec3(.030,.021,.012),grime);
-  float metal=uMetal*(1.-grime*.7);
+  float metal=uMetal*(1.-grime*.7)*(1.-stain*.45);
   float rough=clamp(uRough+(t.g-.5)*.45+grime*.35,.08,1.);
   // water: whatever is under the surface, and a while after coming out
   float wet=max(uWet,1.-smoothstep(-.02,.12,vP.y));
@@ -1677,17 +1679,18 @@ void main(){
   gl_FragColor=vec4(haze(c,vP,cameraPosition),0.);
 }`;
 const white=flatTexture('#fff');
-const kmat=(map,col,{metal=0,rough=.7,bump=.004,tile=2,grime=.55,paint=null,fray=0}={})=>mat(V_KN,F_KN,{uMap:{value:map},uPaint:{value:paint||white},
+const kmat=(map,col,{metal=0,rough=.7,bump=.004,tile=2,grime=.55,paint=null,fray=0,rust=0}={})=>mat(V_KN,F_KN,{uMap:{value:map},uPaint:{value:paint||white},
   uCol:{value:new THREE.Vector3(...col)},uMetal:{value:metal},uRough:{value:rough},uBump:{value:bump},uTile:{value:tile},uGrime:{value:grime},
-  uUsePaint:{value:paint?1:0},uFray:{value:fray},uWet:KU.uWet,uBones:KU.uBones},{side:THREE.DoubleSide});
+  uUsePaint:{value:paint?1:0},uFray:{value:fray},uRust:{value:rust},uWet:KU.uWet,uBones:KU.uBones},{side:THREE.DoubleSide});
 const KM={
-  steel:kmat(steelMap,[.46,.45,.44],{metal:1,rough:.36,bump:.0025,tile:2.4}),
-  trim:kmat(steelMap,[.66,.47,.20],{metal:1,rough:.30,bump:.002,tile:4,grime:.4}),
-  dark:kmat(steelMap,[.16,.155,.15],{metal:1,rough:.52,bump:.004,tile:3,grime:.8}),
-  mail:kmat(mailMap,[.27,.265,.26],{metal:.85,rough:.46,bump:.008,tile:5.5,grime:.6}),
-  leather:kmat(leatherMap,[.085,.043,.020],{rough:.58,bump:.003,tile:4}),
-  gamb:kmat(gambMap,[.19,.135,.070],{rough:.88,bump:.010,tile:2.8}),
-  hose:kmat(gambMap,[.042,.030,.026],{rough:.92,bump:.003,tile:4}),
+  steel:kmat(steelMap,[.30,.135,.060],{metal:.95,rough:.34,bump:.004,tile:2.4,grime:.75,rust:.9}),
+  trim:kmat(steelMap,[.72,.40,.11],{metal:1,rough:.27,bump:.002,tile:4,grime:.35,rust:.25}),
+  dark:kmat(steelMap,[.085,.055,.042],{metal:.9,rough:.40,bump:.004,tile:3,grime:.8,rust:.6}),
+  mail:kmat(mailMap,[.11,.085,.070],{metal:.85,rough:.48,bump:.008,tile:5.5,grime:.7,rust:.4}),
+  leather:kmat(leatherMap,[.060,.026,.014],{rough:.55,bump:.003,tile:4}),
+  gamb:kmat(gambMap,[.075,.030,.020],{rough:.88,bump:.010,tile:2.8,rust:.5}),
+  hose:kmat(gambMap,[.032,.022,.018],{rough:.92,bump:.003,tile:4}),
+  wood:kmat(leatherMap,[.30,.17,.07],{rough:.8,bump:.002,tile:3,grime:.2}),
   void:kmat(leatherMap,[.004,.003,.003],{rough:1,bump:0,grime:0})
 };
 
@@ -1808,6 +1811,13 @@ const K={ root:new THREE.Group(), bones:[] };
     put(c,'trim',ball(.112*sx,.185,.094,.013,10,8,1,1,.5));
   }
   put(c,'trim',xf(new THREE.OctahedronGeometry(.028),0,.115,.160,0,0,0,.75,1.2,.35));
+  const onPlate=(a,y)=>{ let i=0; while(i<cr.length-2&&y>cr[i+1][0]) i++; const A=cr[i], B_=cr[i+1], t=clamp((y-A[0])/(B_[0]-A[0]),0,1);
+    return ringPoint([y,lerp(A[1],B_[1],t)*1.035,lerp(A[2],B_[2],t)*1.045,lerp(A[3],B_[3],t)],a,ridge); };
+  for(const sx of [1,-1]){
+    const curl=(a0,y0,r0,turns,rad)=>{ const pts=[]; for(let i=0;i<=28;i++){ const t=i/28, th=t*turns*6.283, r=r0*(1-.8*t); pts.push(onPlate(sx*(a0+Math.cos(th)*r*6.5),y0+Math.sin(th)*r)); } put(c,'trim',tube(pts,rad)); };
+    curl(.46,.098,.052,1.6,.0065); curl(.24,.040,.026,1.4,.0048); curl(.82,.050,.030,1.3,.0048);
+    put(c,'trim',tube([[1.05,.180],[.70,.160],[.34,.150],[0,.128]].map(([a,y])=>onPlate(sx*a,y)),.009));
+  }
   put(c,'mail',loft([[.17,.16,.11],[.245,.075,.072]]));
   put(c,'steel',loft([[.205,.115,.096],[.255,.080,.078],[.285,.078,.076]])); put(c,'trim',edge([.205,.115,.096],{rad:.006}));
 
@@ -1823,7 +1833,13 @@ const K={ root:new THREE.Group(), bones:[] };
     put(hd,'steel',loft([ring,[-.062-i*.028,.104+i*.014,.112+i*.018,-.008]],{a0:1.5,a1:Math.PI*2-1.5,seg:24})); put(hd,'steel',edge(ring,{a0:1.5,a1:Math.PI*2-1.5,rad:.004})); }
   put(hd,'trim',edge([.078,.117,.135],{rad:.0065}));
   put(hd,'trim',tube([[0,.085,.137],[0,.135,.125],[0,.180,.080],[0,.200,0],[0,.180,-.085],[0,.125,-.133],[0,.07,-.140]].map(v=>new THREE.Vector3(...v)),.009,false,8));
-  put(hd,'dark',xf(new THREE.CylinderGeometry(.016,.022,.05,10),0,.205,-.040,-.45));
+  for(const sx of [1,-1]){                                                   // swept gold wings at the temples
+    [[.235,.030,.10],[.190,.028,.38],[.145,.025,.66],[.100,.022,.95]].forEach(([len,r,back],i)=>{
+      const g=new THREE.ConeGeometry(r,len,6); g.translate(0,len/2,0); g.scale(.38,1,1); g.rotateX(-back); g.rotateZ(-sx*.22);
+      g.translate(sx*(.119+i*.004),.045-i*.012,-.008-i*.008); put(hd,i%2?'steel':'trim',g);
+    });
+    put(hd,'trim',ball(sx*.121,.045,-.006,.024,10,8,.6,1,1));
+  }
   /* the visor pivots at the temples */
   K.visor=bone(hd,0,.052,.01); K.bones.push(K.visor);
   const snout=(a,y)=>.20*Math.exp(-a*a*5)*clamp(1-Math.abs(y+.02)*7,0,1);
@@ -1833,6 +1849,7 @@ const K={ root:new THREE.Group(), bones:[] };
   put(K.visor,'steel',loft(upper,va), loft(lower,va));
   put(K.visor,'trim',edge(upper[0],{...va,rad:.0048}), edge(lower[2],{...va,rad:.0048}), edge(lower[0],{...va,rad:.0065}));
   put(K.visor,'dark',box(0,-.034,.155,.012,.02,.02));
+  for(const sx of [1,-1]) put(K.visor,'trim',tube([[.012,-.024],[.45,-.008],[.95,.014]].map(([a,y])=>ringPoint([y,.126,.138,-.004],sx*a,snout)),.0055));
   for(const sx of [1,-1]){
     for(let j=0;j<3;j++)for(let i=0;i<4;i++){ const a=sx*(.34+i*.13+(j&1)*.06), y=-.062-j*.019, p=ringPoint([y,.119-j*.006,.133-j*.008,-.004],a,snout); put(K.visor,'void',ball(p.x,p.y,p.z,.0052,6,4)); }
     put(K.visor,'trim',xf(new THREE.CylinderGeometry(.021,.021,.014,12),sx*.123,.0,-.004,0,0,Math.PI/2), ball(sx*.133,0,-.004,.008));
@@ -1847,13 +1864,16 @@ const K={ root:new THREE.Group(), bones:[] };
     put(up,'trim',edge([-.245,.058,.060],{rad:.0048}));
     put(up,'leather',loft([[-.175,.070,.072],[-.155,.071,.073]]));
     for(let i=0;i<4;i++){                                                   // layered pauldron
-      const y=.098-i*.047, r=.078+Math.sin(Math.min(i+1,3)/3*1.57)*.042;
+      const y=.104-i*.052, r=.092+Math.sin(Math.min(i+1,3)/3*1.57)*.060;
       const rings=i===0?[[y-.052,r+.012,r+.018],[y-.018,r-.012,r-.004],[y+.004,.012,.012]]:[[y-.052,r+.012,r+.016],[y+.004,r-.006,r-.002]];
       const o=sx>0?{a0:-.75,a1:3.9}:{a0:-3.9,a1:.75};
       const g=[loft(rings,{...o,seg:24})], e=[edge(rings[0],{...o,rad:i===3?.0075:.0048})], rv=rivets([y-.028,r+.009,r+.012],3,{a0:sx>0?.2:-2.4,a1:sx>0?2.4:-.2,r:.0062});
       const T=x=>xf(x,sx*.012,0,0,0,0,-sx*.16);
       put(paul,'steel',g.map(T)); put(paul,i===3?'trim':'steel',e.map(T)); put(paul,'trim',rv.map(T));
     }
+    { const o=sx>0?{a0:.35,a1:2.8,seg:18}:{a0:-2.8,a1:-.35,seg:18}, lip=[.135,.172,.160], T=x=>xf(x,sx*.018,0,0,0,0,-sx*.16);
+      put(paul,'steel',T(loft([[.055,.112,.116],[.095,.140,.138],lip],o))); put(paul,'trim',T(edge(lip,{...o,rad:.010})));
+      put(paul,'trim',T(xf(new THREE.TorusGeometry(.032,.007,6,16),sx*.150,.020,0,0,Math.PI/2,0))); }
     put(el,'mail',ball(0,0,0,.053,10,8));
     put(el,'steel',ball(0,-.002,-.022,.060,16,10,.98,1.05,.9), xf(new THREE.CylinderGeometry(.056,.04,.014,14),sx*.058,0,-.004,0,0,Math.PI/2));
     put(el,'trim',ball(sx*.068,0,-.004,.012), xf(new THREE.TorusGeometry(.05,.0045,5,18),sx*.064,0,-.004,0,Math.PI/2,0));
@@ -1865,7 +1885,8 @@ const K={ root:new THREE.Group(), bones:[] };
     put(hand,'trim',edge([.058,.057,.054],{rad:.0045}), rivets([.036,.049,.047],6,{a0:-2.8,a1:2.8,r:.0055}));
     put(hand,'leather',ball(0,-.048,.004,.034,10,8,.85,1.1,1.05));
     for(let f=0;f<4;f++){ const z=-.026+f*.0185;                          // finger lames curled round a grip
-      for(let k=0;k<3;k++){ const a=.25+k*.85; put(hand,'steel',box(sx*(.028-Math.sin(a)*.030),-.052-Math.cos(a)*.030-.002*k,z,.017,.031,.0165,0,0,sx*a)); } }
+      for(let k=0;k<3;k++){ const a=.25+k*.85; put(hand,'dark',box(sx*(.028-Math.sin(a)*.030),-.052-Math.cos(a)*.030-.002*k,z,.018,.033,.0170,0,0,sx*a)); }
+      put(hand,'dark',xf(new THREE.ConeGeometry(.0085,.030,5),-sx*.010,-.040,z,0,0,sx*2.5)); }
     put(hand,'steel',box(sx*.026,-.040,0,.014,.05,.075), box(-sx*.016,-.052,.038,.022,.048,.022,.5,0,sx*.3));
     return {sh,up,el,fo,hand,paul,sx};
   });
@@ -1965,6 +1986,24 @@ K.scabbard=bone(null);
   put(K.scabbard,'trim',ball(0,-.83,0,.018,8,6,1,1.3,.55));
   K.hips.add(K.scabbard); K.scabbard.position.set(.205,.045,-.045); K.scabbard.rotation.set(.48,0,.20);
 }
+/* arrows lodged in the armour: [bone, point of entry, direction, length] */
+const arrow=(b,at,dir,len)=>{
+  const d=new THREE.Vector3(...dir).normalize(), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d);
+  const place=g=>{ g.applyQuaternion(q); g.translate(...at); return g; };
+  const shaft=new THREE.CylinderGeometry(.0065,.0065,len,6); shaft.translate(0,len/2,0); put(b,'wood',place(shaft));
+  for(let i=0;i<3;i++){ const f=new THREE.BoxGeometry(.034,.085,.0025); f.translate(.018,len-.055,0); f.rotateY(i*2.094); put(b,'dark',place(f)); }
+};
+arrow(K.chest,[.19,.20,-.05],[.05,1,-.08],.52);
+arrow(K.chest,[-.20,.17,-.07],[-.75,.75,-.25],.44);
+arrow(K.chest,[-.10,.13,-.11],[-.50,.80,-.55],.46);
+arrow(K.chest,[.03,.11,-.13],[-.10,.65,-.75],.50);
+arrow(K.chest,[.11,.14,-.11],[.45,.70,-.55],.48);
+arrow(K.chest,[.17,.08,-.09],[.90,.40,-.30],.46);
+arrow(K.chest,[.15,-.02,-.09],[.85,.15,-.50],.42);
+arrow(K.chest,[-.12,.10,.10],[-.80,.45,.42],.26);
+arrow(K.arm[0].fo,[.03,-.12,.02],[.75,-.55,.35],.28);
+arrow(K.leg[1].th,[-.05,-.17,.08],[-.35,.55,.75],.24);
+K.shield.scale.setScalar(0);                    // this knight carries no shield
 K.bones.forEach(seal); seal(K.shield); seal(K.sword); seal(K.scabbard);
 K.chest.add(K.shield); K.arm[1].hand.add(K.sword);
 scene.add(K.root);
@@ -2095,6 +2134,7 @@ function stepPlume(dt,t,wind){
   a.needsUpdate=true; if(clothNormals) plume.mesh.geometry.computeVertexNormals();
 }
 skinAll();
+cape.mesh.visible=false; plume.mesh.visible=false;   // bare backed, no plume
 
 /* ═════════════ the world he can bump into ═════════════ */
 const DOCKQ=(()=>{ const c=Math.cos(dock.rotation.y), s=Math.sin(dock.rotation.y); return {c,s,len:8.2,y:.50}; })();
@@ -2218,13 +2258,14 @@ el.addEventListener('wheel',e=>{ e.preventDefault(); cam3.zoom=clamp(cam3.zoom*M
 
 /* ═════════════ the knight's movement and animation ═════════════ */
 const hero={x:0,y:0,z:1.5,heading:Math.PI,vx:0,vz:0,vy:0,air:false,phase:0,speed:0,swim:0,swimming:false,wet:0,off:0,
-  visor:false,sheathed:false,visorK:0,ripT:0,strokeT:0,time:0,turn:0};
+  visor:false,sheathed:false,kneel:false,kneelK:0,visorK:0,ripT:0,strokeT:0,time:0,turn:0};
 const angleDiff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 const damp=(a,b,k,dt)=>lerp(a,b,1-Math.exp(-k*dt));
 function moveHero(dt){
   let ix=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+stick.x;
   let iy=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-stick.y;
   let mag=Math.hypot(ix,iy); if(mag>1){ ix/=mag; iy/=mag; mag=1; } if(mag<.12) mag=0;
+  if(mag||jumpQueued||hero.swimming) hero.kneel=false;
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touchRun;
   const depth=-groundH(hero.x,hero.z), standing=onDock(hero.x,hero.z)&&hero.y>DOCKQ.y-.3;
   const was=hero.swimming;
@@ -2353,6 +2394,16 @@ function animateHero(dt,t){
     set(a.paul, clamp(angleDiff(sx,0),-1.1,.6)*.34, 0, sz*.45);
   });
 
+  // the kneel: both knees down, open claws raised, head a little bowed
+  const kn=hero.kneelK=damp(hero.kneelK,hero.kneel?1:0,5,dt);
+  if(kn>.001){
+    const to=(b,x,y,z)=>{ const r=b.rotation; r.set(lerp(r.x,x,kn),lerp(r.y,y,kn),lerp(r.z,z,kn)); };
+    K.leg.forEach((l,i)=>{ to(l.th,i?-.32:-.22,0,l.sx*.16); to(l.kn,i?1.82:1.72,0,0); to(l.ft,.9,l.sx*.10,0); });
+    K.tasset.forEach(b=>to(b,-.2,0,0));
+    to(K.spine,.07+breath*.012,0,0); to(K.chest,.05,0,0); to(K.neck,.08,0,0); to(K.head,.14,Math.sin(t*.4)*.06,0);
+    K.arm.forEach((a,i)=>{ to(a.up,i?-.48:-.62,0,a.sx*.34); to(a.el,i?-1.55:-1.75,0,0); to(a.hand,0,-a.sx*.9,0); to(a.paul,-.1,0,a.sx*.15); });
+  }
+
   // the whole body tips forward to swim, and floats so the head stays out
   K.hips.rotation.x=prone;
   const bob=Math.sin(t*2.1)*.035;
@@ -2362,11 +2413,12 @@ function animateHero(dt,t){
   // keep the lowest sole on the ground
   let low=1e9;
   for(const l of K.leg) for(const o of [l.heel,l.toe]){ o.getWorldPosition(sole); low=Math.min(low,sole.y-hero.y); }
+  if(hero.kneelK>.01) for(const l of K.leg){ l.kn.getWorldPosition(sole); low=Math.min(low,sole.y-hero.y-.075); }
   hero.off=damp(hero.off,hero.air?hero.off:-low,hero.air?0:30,dt);
   K.hips.position.y+=(hero.off + Math.abs(s)*.035*run)*g;
 
   // weapons: drawn in the hand, or put away for swimming
-  const stow=hero.sheathed||sw>.45, stowShield=sw>.45;
+  const stow=hero.sheathed||sw>.45||hero.kneelK>.3, stowShield=sw>.45;
   if(stow){ if(K.sword.parent!==K.hips){ K.hips.add(K.sword); K.sword.position.set(.211,.138,-.001); K.sword.rotation.set(.48+Math.PI,0,-.20,'XYZ'); K.sword.quaternion.copy(K.scabbard.quaternion).multiply(Q1.setFromEuler(EU.set(Math.PI,0,0))); K.sword.position.set(0,.108,0).applyQuaternion(K.scabbard.quaternion).add(K.scabbard.position); } }
   else { const hand=K.arm[1].hand; if(K.sword.parent!==hand){ hand.add(K.sword); K.sword.position.set(0,-.058,.004); } K.sword.rotation.set(2.05+s*.10*walking+run*.35+j*.2, 0, -.10); }
   hero.visorK=damp(hero.visorK,hero.visor?1:0,9,dt); K.visor.rotation.x=-hero.visorK*1.05;
@@ -2384,7 +2436,6 @@ function animateHero(dt,t){
   }
   K.root.updateMatrixWorld(true); syncBones();
   wind.x=Math.sin(t*.53)*.55+.65; wind.z=Math.sin(t*.71+2)*.35+.18; wind.s=.45+.3*Math.sin(t*.9)+sp*.22;
-  stepCape(dt,t,wind,groundAt); stepPlume(dt,t,wind);
 }
 
 /* ═════════════ third-person chase camera ═════════════ */
@@ -2397,7 +2448,7 @@ function placeCamera(dt){
     const behind=hero.heading+Math.PI, d=angleDiff(behind,cam3.yaw);
     if(Math.abs(d)<2.4) cam3.yaw+=d*Math.min(1,dt*.55);
   }
-  const ty=lerp(hero.y+1.42, .38, hero.swim);
+  const ty=lerp(hero.y+1.42-.40*hero.kneelK, .38, hero.swim);
   _v.set(hero.x,ty,hero.z);
   if(firstCam) cam3.target.copy(_v); else { const k=1-Math.exp(-dt*11); cam3.target.lerp(_v,k); }
   const want=(portrait?6.1:5.4)*cam3.zoom, cp=Math.cos(cam3.pitch), dx=Math.sin(cam3.yaw)*cp, dy=Math.sin(cam3.pitch), dz=Math.cos(cam3.yaw)*cp;
@@ -2521,6 +2572,8 @@ function stepNight(dt){
 }
 function toggleNight(){ nightWant=1-nightWant; $('bNight').textContent=nightWant?'☀️ Day':'🌙 Night'; }
 $('bNight').addEventListener('click',toggleNight);
+$('bKneel').addEventListener('click',()=>{ hero.kneel=!hero.kneel; });
+addEventListener('keydown',e=>{ if(e.code==='KeyK'&&!e.repeat) hero.kneel=!hero.kneel; });
 addEventListener('keydown',e=>{ if(e.code==='KeyN'&&!e.repeat) toggleNight(); });
 const clothBall=new THREE.Sphere(new THREE.Vector3(),1.4);
 function blur(src,tmp){
