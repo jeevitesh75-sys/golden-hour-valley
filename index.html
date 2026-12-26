@@ -15,6 +15,8 @@
   #fps{font-size:11px;opacity:.7;padding:0 6px;min-width:92px;text-align:right;font-variant-numeric:tabular-nums}
   #help{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);white-space:nowrap;color:#f3dfc0;background:rgba(14,16,24,.5);padding:6px 14px;border-radius:16px;pointer-events:none;transition:opacity 1.2s;z-index:2}
   .touch #help{display:none}
+  #tools{position:fixed;top:calc(52px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right));display:flex;gap:6px;z-index:3}
+  #tools button{font:600 12px system-ui,sans-serif;color:#e9c9a0;background:rgba(14,16,24,.55);border:1px solid rgba(233,201,160,.22);border-radius:16px;padding:7px 12px;cursor:pointer}
   .pad{position:fixed;display:none;z-index:2;touch-action:none}
   .touch .pad{display:block}
   #stick{left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:rgba(14,16,24,.28);border:1px solid rgba(233,201,160,.35)}
@@ -32,7 +34,8 @@
 <body>
 <div id="msg">Growing the valley…</div>
 <div id="quality"><button data-q="auto">Auto</button><button data-q="low">Low</button><button data-q="med">Med</button><button data-q="high">High</button><span id="fps"></span></div>
-<div id="help">WASD / arrows move · Shift sprint · Space jump / swim up · drag to look · scroll zoom · V visor · R sword</div>
+<div id="tools"><button id="bNight">🌙 Night</button><button id="bSound">🔊 Sound on</button></div>
+<div id="help">WASD / arrows move · Shift sprint · Space jump / swim up · drag to look · scroll zoom · V visor · R sword · N night</div>
 <div id="stick" class="pad"><div id="nub"></div></div>
 <div id="btns" class="pad"><button id="bJump">JUMP</button><button id="bRun">RUN</button><button id="bVisor">VISOR</button><button id="bSword">SWORD</button></div>
 <script type="module">
@@ -298,6 +301,7 @@ uniform vec3 uSun, uSunCol;
 uniform vec3 uSH[9];
 uniform float uTime, uClip;
 uniform int uTaps;
+uniform float uNight;
 uniform sampler2DShadow uKShadow;
 uniform mat4 uKMat;
 uniform vec3 uLamp[4];
@@ -338,7 +342,7 @@ vec3 lampLight(vec3 P, vec3 N){
   vec3 s=vec3(0.);
   for(int i=0;i<4;i++){ vec3 d=uLamp[i]-P; float q=dot(d,d);
     if(q<90.) s += vec3(1.0,.42,.10)*max(dot(N,d*inversesqrt(q))*.8+.2,0.)*(1.6/(1.+q*.9))*(1.-q/90.); }
-  return s;
+  return s*(1.+uNight*1.8);
 }
 /* aerial haze: nothing up close, warm toward the sun, blue far away */
 vec3 haze(vec3 col, vec3 P, vec3 cam){
@@ -349,6 +353,7 @@ vec3 haze(vec3 col, vec3 P, vec3 cam){
   float toSun=pow(max(dot(normalize(v.xz),normalize(uSun.xz)),0.),2.);
   vec3 blue=vec3(.245,.325,.50), warm=vec3(.92,.50,.27);
   vec3 hc=mix(blue, warm, clamp(toSun*.85 + .24*(1.-smoothstep(150.,600.,dist)),0.,1.));
+  hc=mix(hc, vec3(.010,.018,.045), uNight);
   return mix(col,hc,a);
 }
 `;
@@ -497,7 +502,7 @@ const knightRT=depthRT(1024);
 const U={
   uNoise:{value:noiseTex}, uShadow:{value:shadowRT.depthTexture}, uShadowMat:{value:new THREE.Matrix4()},
   uSun:{value:SUN}, uSunCol:{value:new THREE.Vector3(5.6,3.25,1.55)}, uSH:{value:skySH()},
-  uTime:{value:0}, uClip:{value:0}, uTaps:{value:4}, uFocus:{value:new THREE.Vector3()},
+  uTime:{value:0}, uClip:{value:0}, uTaps:{value:4}, uNight:{value:0}, uFocus:{value:new THREE.Vector3()},
   uKShadow:{value:knightRT.depthTexture}, uKMat:{value:new THREE.Matrix4()},
   uLamp:{value:[0,1,2,3].map(()=>new THREE.Vector3(0,-100,0))}
 };
@@ -1303,6 +1308,16 @@ void main(){
   float lit=clamp((n-cl(sq+normalize(uSun.xz)*.035))*7.+.45,0.,1.);
   vec3 cc=mix(vec3(.24,.23,.37), mix(vec3(.95,.62,.55),vec3(2.0,1.05,.42),s), lit);
   c=mix(c,cc,cov*.9);
+  if(uNight>0.){
+    vec3 nc=mix(vec3(.018,.030,.070),vec3(.002,.005,.018),smoothstep(0.,.7,y));
+    vec2 sp=d.xz/(d.y+.35)*170.; vec2 id=floor(sp);
+    float rnd=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
+    float star=step(.985,rnd)*smoothstep(.45,.05,length(fract(sp)-.5))*smoothstep(.03,.2,d.y);
+    nc+=vec3(.8,.85,1.)*star*(.6+.4*sin(uTime*2.+rnd*90.));
+    nc+=vec3(.10,.14,.25)*pow(sd,60.) + vec3(2.2,2.4,2.8)*smoothstep(.9993,.9996,sd);   // moon and halo
+    nc=mix(nc,vec3(.035,.050,.095),cov*.6);
+    c=mix(c,nc,uNight);
+  }
   gl_FragColor=vec4(c,0.);
 }`,{},{side:THREE.BackSide,depthWrite:false}));
 sky.frustumCulled=false; sky.renderOrder=10;
@@ -1358,7 +1373,8 @@ void main(){
   off.y=abs(off.y)*sign(off.y)*.9;
   vec3 rd=reflect(-V,N); float ry=clamp(rd.y,0.,1.), rs=max(dot(normalize(rd.xz+.0001),normalize(uSun.xz)),0.);
   vec3 skyR=mix(mix(mix(vec3(.42,.40,.52),vec3(1.25,.62,.26),rs*rs),vec3(.23,.37,.62),smoothstep(0.,.30,ry)),vec3(.055,.125,.34),smoothstep(.22,.95,ry));
-  skyR=mix(vec3(.03,.045,.04),skyR,smoothstep(.02,.28,ry));      // far shore shows as a dark band
+  skyR=mix(skyR,vec3(.006,.012,.032),uNight);
+  skyR=mix(vec3(.03,.045,.04)*(1.-.8*uNight),skyR,smoothstep(.02,.28,ry));      // far shore shows as a dark band
   vec3 refl=uReflOn>0.?mix(skyR,texture(uRefl,clamp(uv+off,.002,.998)).rgb,uReflOn):skyR;
   float cosv=clamp(dot(V,N),0.,1.);
   float F=clamp(.035+.965*pow(1.-cosv,3.6),0.,.97);
@@ -1501,7 +1517,7 @@ void main(){
       float dens=exp(-max(p.y,0.)/(0.9+patchy*1.6))*(.0012+patchy*patchy*.125)*(.45+1.1*wisp)*inLake;
       float a=1.-exp(-dens*dt);
       float sh=mix(.55,.92,smoothstep(0.,4.,p.y));   // low mist sits in shade, its top catches the sun
-      vec3 col=vec3(.20,.27,.40) + vec3(.85,.52,.28)*(.25+1.0*toSun)*sh;
+      vec3 col=mix(vec3(.20,.27,.40) + vec3(.85,.52,.28)*(.25+1.0*toSun)*sh, vec3(.022,.035,.075), uNight);
       acc+=trans*a*col; trans*=1.-a;
     }
   }
@@ -1624,6 +1640,7 @@ vec3 env(vec3 r, float rough){
   vec3 land=mix(vec3(.10,.085,.035),vec3(.025,.035,.018),smoothstep(0.,.7,-y));
   vec3 c=mix(land,sky,smoothstep(-.08-rough*.4,.10+rough*.4,y));
   c+=vec3(3.,1.7,.7)*pow(max(dot(r,uSun),0.),mix(120.,6.,rough));
+  c=mix(c,c*vec3(.05,.08,.18),uNight);
   return mix(c,skyIrr(r)*1.1,rough*rough);
 }
 void main(){
@@ -2444,12 +2461,12 @@ function knightShadowPass(){
 
 /* ═════════════ quality: fixed levels, or Auto which watches the frame time ═════════════ */
 const PRESETS={
-  low: {pr:1.0, px:0.65e6, shadow:1024, tree0:17, tree1:80,  grass0:7,  grass1:24, grassStep:.40, fl0:8,  fl1:28, st0:10, st1:35, mist:6, reflEvery:3, terrainK:1.3, farChunk:256, refl:45},
+  low: {pr:1.0, px:0.5e6, shadow:1024, tree0:12, tree1:60,  grass0:5,  grass1:15, grassStep:.48, fl0:6,  fl1:18, st0:8,  st1:28, mist:0, reflEvery:3, terrainK:1.15, farChunk:256, refl:45},
   med: {pr:1.25,px:1.0e6, shadow:2048, tree0:28, tree1:135, grass0:10, grass1:33, grassStep:.34, fl0:12, fl1:40, st0:14, st1:55, mist:7, reflEvery:2, terrainK:1.6, farChunk:128, refl:60},
   high:{pr:1.5, px:1.8e6, shadow:2048, tree0:42, tree1:180, grass0:14, grass1:44, grassStep:.30, fl0:17, fl1:55, st0:20, st1:80, mist:8, reflEvery:2, terrainK:2.0, farChunk:128, refl:80}
 };
 const weak=isTouch||(navigator.hardwareConcurrency||4)<=4;
-let mode='auto', tier=weak?'med':'high', Q=PRESETS[tier], scale=1;
+let mode='auto', tier=isTouch?'low':weak?'med':'high', Q=PRESETS[tier], scale=1;
 function setTier(name){
   const old=Q; tier=name; Q=PRESETS[name];
   applyRanges();
@@ -2460,7 +2477,7 @@ function setTier(name){
   resize();
 }
 function setMode(m){
-  mode=m; scale=1; setTier(m==='auto'?(weak?'med':'high'):m);
+  mode=m; scale=1; setTier(m==='auto'?(isTouch?'low':weak?'med':'high'):m);
   for(const b of document.querySelectorAll('#quality button')) b.classList.toggle('on',b.dataset.q===m);
   try{ localStorage.setItem('valleyQuality',m); }catch(e){}
 }
@@ -2492,6 +2509,19 @@ addEventListener('resize',resize);
 
 /* ═════════════ frame ═════════════ */
 let reflOn=1, reflAge=99, frameNo=0;
+let nightWant=0, nightNow=0;
+const daySun=U.uSunCol.value.clone(), daySH=U.uSH.value.map(v=>v.clone());
+const moonSun=new THREE.Vector3(.34,.50,.90), moonSH=new THREE.Vector3(.14,.19,.34);
+function stepNight(dt){
+  if(nightNow===nightWant) return;
+  nightNow=nightWant>nightNow?Math.min(1,nightNow+dt/1.5):Math.max(0,nightNow-dt/1.5);
+  U.uNight.value=nightNow;
+  U.uSunCol.value.copy(daySun).lerp(moonSun,nightNow);
+  U.uSH.value.forEach((v,i)=>v.set(daySH[i].x*lerp(1,moonSH.x,nightNow), daySH[i].y*lerp(1,moonSH.y,nightNow), daySH[i].z*lerp(1,moonSH.z,nightNow)));
+}
+function toggleNight(){ nightWant=1-nightWant; $('bNight').textContent=nightWant?'☀️ Day':'🌙 Night'; }
+$('bNight').addEventListener('click',toggleNight);
+addEventListener('keydown',e=>{ if(e.code==='KeyN'&&!e.repeat) toggleNight(); });
 const clothBall=new THREE.Sphere(new THREE.Vector3(),1.4);
 function blur(src,tmp){
   blurMat.uniforms.tex.value=src.texture; blurMat.uniforms.dir.value.set(1/src.width,0); pass(blurMat,tmp);
@@ -2500,6 +2530,7 @@ function blur(src,tmp){
 const frustum=new THREE.Frustum(), pm=new THREE.Matrix4(), waterBox=new THREE.Box3(new THREE.Vector3(BED.x0,-.1,BED.z0),new THREE.Vector3(BED.x1,.1,BED.z1));
 function frame(t,dt,builds=1,budget=3){
   U.uTime.value=t;
+  stepNight(dt);
   moveHero(dt); animateHero(dt,t); stepWater(dt); placeCamera(dt);
   U.uFocus.value.set(hero.x,hero.y,hero.z);
   frameNo++;
@@ -2508,7 +2539,7 @@ function frame(t,dt,builds=1,budget=3){
   knightShadowPass();
   // mirror: only while the lake is near enough and on screen
   pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
-  const near=lakeSDF(camera.position.x,camera.position.z)<Q.refl && camera.position.y<24;
+  const near=tier!=='low' && lakeSDF(camera.position.x,camera.position.z)<Q.refl && camera.position.y<24;
   reflOn=damp(reflOn,near?1:0,4,dt); if(reflOn<.02&&!near) reflOn=0;
   waterU.uReflOn.value=reflOn;
   const seen=frustum.intersectsBox(waterBox);
@@ -2521,7 +2552,7 @@ function frame(t,dt,builds=1,budget=3){
   renderer.setRenderTarget(sceneRT); renderer.clear(); renderer.render(scene,camera);
   mistMat.uniforms.uInvVP.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
   mistMat.uniforms.uCam.value.copy(camera.position);
-  pass(mistMat,mistRT);
+  if(Q.mist) pass(mistMat,mistRT); else { renderer.setRenderTarget(mistRT); renderer.clear(); }
   brightMat.uniforms.tex.value=sceneRT.texture; pass(brightMat,bloomA);
   blur(bloomA,bloomB);
   blurMat.uniforms.tex.value=bloomA.texture; blurMat.uniforms.dir.value.set(1/bloomA.width,1/bloomA.height); pass(blurMat,bloomC);
@@ -2537,7 +2568,7 @@ say('Raising the mountains…'); await tick();
 collect();
 await buildShadowScene();
 say('Lighting the golden hour…'); await tick();
-setMode(PRESETS[saved]?saved:'auto');
+setMode(!isTouch&&PRESETS[saved]?saved:'auto');   // phones always open on Auto
 if(!grassNear) makeCover();
 bakeShadow(Q.shadow);
 say('Waking the knight…'); await tick();
@@ -2567,13 +2598,61 @@ for(let i=0,last=0;i<24;i++){ const now=await new Promise(requestAnimationFrame)
 gaps.sort((a,b)=>a-b);
 const every=Math.max(1,Math.floor(1000/Math.max(gaps[gaps.length>>2],4)/60+.1));
 let prev=performance.now(), t0=prev, acc=0, frames=0, good=0, slow=0, warm=0, tick_=0;
+/* ── sounds, all made in code: boots, plate, mail and water ── */
+const sfx=(()=>{
+  let ac=null, out=null, noiseBuf=null, on=true, step=0, stroke=0, wasAir=false, wasSwim=false;
+  function start(){
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!ac){ ac=new AC(); out=ac.createGain(); out.gain.value=.6; out.connect(ac.destination);
+      noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
+    if(ac.state==='suspended') ac.resume();
+  }
+  function env(vol,at,attack,len){ const g=ac.createGain(); g.gain.setValueAtTime(.0001,at); g.gain.exponentialRampToValueAtTime(vol,at+attack); g.gain.exponentialRampToValueAtTime(.0001,at+len); g.connect(out); return g; }
+  function hiss(type,f0,f1,q,vol,len,delay=0,attack=.005){
+    const at=ac.currentTime+delay, src=ac.createBufferSource(), f=ac.createBiquadFilter();
+    src.buffer=noiseBuf; f.type=type; f.Q.value=q; f.frequency.setValueAtTime(f0,at); f.frequency.exponentialRampToValueAtTime(f1,at+len);
+    src.connect(f); f.connect(env(vol,at,attack,len)); src.start(at,Math.random()*.4,len+.05);
+  }
+  function ring(freq,vol,len,delay=0){
+    const at=ac.currentTime+delay, o=ac.createOscillator(); o.type='sine'; o.frequency.value=freq*(.94+Math.random()*.12);
+    o.connect(env(vol,at,.002,len)); o.start(at); o.stop(at+len+.02);
+  }
+  function armour(k){                        // plates knocking, then mail settling
+    for(const [f,v] of [[820,.05],[1370,.04],[2290,.03],[3650,.018]]) ring(f,v*k,.09+Math.random()*.07,Math.random()*.015);
+    hiss('bandpass',5200,4200,2.5,.10*k,.11,.02);
+  }
+  const boot=k=>{ hiss('lowpass',420,110,.7,.55*k,.13); armour(k); };
+  const splosh=(k,len)=>{ hiss('bandpass',1100,320,.8,.40*k,len,0,.04); hiss('highpass',2600,3800,.7,.10*k,len*.7,.05,.03); };
+  return {
+    start,
+    toggle(){ on=!on; if(out) out.gain.value=on?.6:0; return on; },
+    update(h){
+      const s=Math.floor(h.phase/Math.PI+.5), w=Math.floor(h.phase*.9/Math.PI);
+      if(ac && on && ac.state==='running'){
+        const wading=!h.swimming&&h.y<-.12, run=h.speed>3.2;
+        if(h.swimming){
+          if(!wasSwim){ splosh(1.7,.6); armour(1.2); }
+          else if(w!==stroke){ splosh(h.speed>.4?.8:.3,.45); if(h.speed>.4) armour(.25); }
+        } else if(wasAir&&!h.air){ boot(1.5); armour(1.3); if(wading) splosh(1.3,.45); }
+        else if(!h.air && h.speed>.35 && s!==step){ boot(run?1:.6); if(wading) splosh(run?.9:.55,.3); }
+      }
+      step=s; stroke=w; wasAir=h.air; wasSwim=h.swimming;
+    }
+  };
+})();
+for(const n of ['pointerdown','pointerup','keydown']) addEventListener(n,()=>sfx.start(),true);
+$('bSound').addEventListener('click',()=>{ $('bSound').textContent=sfx.toggle()?'🔊 Sound on':'🔇 Sound off'; });
+let lost=false;
+renderer.domElement.addEventListener('webglcontextlost',e=>{ e.preventDefault(); lost=true; msg.textContent='The phone ran out of graphics power. Reload the page.'; msg.style.display='flex'; });
 function loop(now){
+  if(lost) return;
   requestAnimationFrame(loop);
   if(window.valley.hold){ prev=now; return; }
   if(++tick_<every) return;
   tick_=0;
   const raw=(now-prev)/1000, dt=Math.min(raw,.05); prev=now;
   frame((now-t0)/1000,dt);
+  sfx.update(hero);
   if(msg.style.display!=='none') msg.style.display='none';
   if(raw<.5 && ++warm>20){ acc+=raw; frames++; }
   if(acc>1 && frames>5){
