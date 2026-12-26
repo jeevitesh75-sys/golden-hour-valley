@@ -1683,16 +1683,69 @@ const kmat=(map,col,{metal=0,rough=.7,bump=.004,tile=2,grime=.55,paint=null,fray
   uCol:{value:new THREE.Vector3(...col)},uMetal:{value:metal},uRough:{value:rough},uBump:{value:bump},uTile:{value:tile},uGrime:{value:grime},
   uUsePaint:{value:paint?1:0},uFray:{value:fray},uRust:{value:rust},uWet:KU.uWet,uBones:KU.uBones},{side:THREE.DoubleSide});
 const KM={
-  steel:kmat(steelMap,[.30,.135,.060],{metal:.95,rough:.34,bump:.004,tile:2.4,grime:.75,rust:.9}),
-  trim:kmat(steelMap,[.72,.40,.11],{metal:1,rough:.27,bump:.002,tile:4,grime:.35,rust:.25}),
-  dark:kmat(steelMap,[.085,.055,.042],{metal:.9,rough:.40,bump:.004,tile:3,grime:.8,rust:.6}),
-  mail:kmat(mailMap,[.11,.085,.070],{metal:.85,rough:.48,bump:.008,tile:5.5,grime:.7,rust:.4}),
-  leather:kmat(leatherMap,[.060,.026,.014],{rough:.55,bump:.003,tile:4}),
-  gamb:kmat(gambMap,[.075,.030,.020],{rough:.88,bump:.010,tile:2.8,rust:.5}),
-  hose:kmat(gambMap,[.032,.022,.018],{rough:.92,bump:.003,tile:4}),
-  wood:kmat(leatherMap,[.30,.17,.07],{rough:.8,bump:.002,tile:3,grime:.2}),
-  void:kmat(leatherMap,[.004,.003,.003],{rough:1,bump:0,grime:0})
+  steel:kmat(steelMap,[.125,.062,.036],{metal:.95,rough:.24,bump:.004,tile:2.6,grime:.55,rust:.85}),
+  red:kmat(steelMap,[.115,.038,.024],{metal:.92,rough:.21,bump:.004,tile:3.2,grime:.45,rust:1.0}),
+  copper:kmat(steelMap,[.46,.165,.050],{metal:1,rough:.24,bump:.003,tile:3,grime:.5,rust:.55}),
+  trim:kmat(steelMap,[.66,.37,.105],{metal:1,rough:.24,bump:.002,tile:4,grime:.35,rust:.2}),
+  dark:kmat(steelMap,[.060,.042,.034],{metal:.92,rough:.26,bump:.003,tile:3,grime:.6,rust:.5}),
+  mail:kmat(mailMap,[.085,.072,.064],{metal:.85,rough:.40,bump:.008,tile:6,grime:.6,rust:.35}),
+  leather:kmat(leatherMap,[.045,.022,.013],{rough:.5,bump:.003,tile:4}),
+  gamb:kmat(gambMap,[.055,.024,.016],{rough:.85,bump:.010,tile:2.8,rust:.5}),
+  hose:kmat(gambMap,[.028,.020,.017],{rough:.9,bump:.003,tile:4}),
+  wood:kmat(leatherMap,[.46,.30,.15],{rough:.65,bump:.001,tile:3,grime:.15}),
+  void:kmat(leatherMap,[.003,.002,.002],{rough:1,bump:0,grime:0})
 };
+
+/* ── engraved panels: gold dragon scrolls, raised out of dark bronze ── */
+function ornament(g,kind,grow){
+  const S=512, dot=(x,y,r)=>{ g.beginPath(); g.arc(x,y,Math.max(.5,r+grow),0,6.29); g.fill(); };
+  const stroke=(f,w0,w1,n=90)=>{ for(let i=0;i<=n;i++){ const t=i/n, p=f(t); dot(p[0],p[1],lerp(w0,w1,t)); } };
+  const bez=(a,b,c,d)=>t=>{ const u=1-t; return [0,1].map(k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]); };
+  const curl=(cx,cy,r,a0,turns,w)=>stroke(t=>{ const a=a0+t*turns*6.283, q=r*(1-.78*t); return [cx+Math.cos(a)*q, cy+Math.sin(a)*q]; },w,w*.3,110);
+  const leaf=(x,y,a,l,w)=>{ g.save(); g.translate(x,y); g.rotate(a); g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(l*.45,-w-grow,l+grow,0); g.quadraticCurveTo(l*.55,w*.4+grow,0,0); g.fill(); g.restore(); };
+  for(const m of [1,-1]){
+    g.save(); g.translate(S/2,0); g.scale(m,1);
+    if(kind==='bib'){
+      stroke(bez([14,400],[190,390],[60,230],[150,170]),9,19);                 // neck
+      stroke(bez([150,170],[182,138],[222,150],[226,188]),19,9);               // head
+      stroke(bez([158,188],[180,214],[206,220],[222,212]),10,3);               // open jaw
+      leaf(160,150,-2.0,58,16); leaf(138,166,-2.6,56,15); leaf(182,142,-1.45,44,11);
+      curl(112,310,82,.2,1.55,15); curl(60,190,44,2.6,1.35,9);
+      for(const [x,y,a,l] of [[150,260,-.5,70],[170,330,.15,62],[96,392,.9,48],[70,250,-2.7,55],[40,330,3.0,42],[190,300,-.9,44]]) leaf(x,y,a,l,15);
+      stroke(bez([12,140],[60,175],[20,235],[14,300]),10,3); stroke(bez([20,440],[90,470],[150,440],[215,385]),8,3);
+    } else {
+      curl(92,250,86,-.3,1.6,15); curl(62,375,46,3.6,1.35,10); curl(70,128,40,2.2,1.3,9);
+      for(const [x,y,a,l] of [[130,180,-.7,84],[150,320,.45,70],[40,200,-2.3,60],[26,310,2.6,48],[120,420,.8,56],[150,250,0,60]]) leaf(x,y,a,l,17);
+      stroke(bez([10,460],[10,330],[10,180],[10,60]),9,4);
+    }
+    g.restore();
+  }
+  // border
+  g.lineJoin='round'; g.strokeStyle=g.fillStyle; g.lineWidth=Math.max(2,20+grow*2); g.strokeRect(22,22,S-44,S-44);
+  g.lineWidth=Math.max(1,5+grow); g.strokeRect(46,46,S-92,S-92);
+}
+function panelMaterial(kind,base){
+  const [c,g]=canvas(512,512), r=rng(kind==='bib'?77:78);
+  g.fillStyle=base; g.fillRect(0,0,512,512);
+  for(let i=0;i<260;i++){ const x=r()*512,y=r()*512,q=6+r()*40, gr=g.createRadialGradient(x,y,0,x,y,q);
+    const col=r()<.45?'105,30,12':r()<.6?'15,9,6':'150,80,30'; gr.addColorStop(0,`rgba(${col},${.25+r()*.4})`); gr.addColorStop(1,`rgba(${col},0)`); g.fillStyle=gr; g.fillRect(x-q,y-q,q*2,q*2); }
+  g.fillStyle='#241208'; ornament(g,kind,5);
+  g.fillStyle='#c98f3c'; ornament(g,kind,0);
+  g.fillStyle='rgba(255,224,150,.75)'; ornament(g,kind,-5);
+  for(let i=0;i<2600;i++){ g.fillStyle=r()<.6?`rgba(30,14,6,${r()*.55})`:`rgba(255,235,200,${r()*.35})`; g.fillRect(r()*512,r()*512,1+r()*3,1+r()*3); }
+  const data=dataMap(512,(tone,rough,hgt,grime,s,rr)=>{
+    hgt.fillStyle='#404040'; hgt.fillRect(0,0,s,s); rough.fillStyle='#8c8c8c'; rough.fillRect(0,0,s,s);
+    for(const q of [tone,rough,hgt,grime]){ q.save(); q.translate(0,s); q.scale(1,-1); }      // the painted canvas is flipped on upload
+    for(const [w,v] of [[6,'#707070'],[2,'#a8a8a8'],[-2,'#d8d8d8'],[-6,'#ffffff']]){ hgt.fillStyle=v; ornament(hgt,kind,w); }
+    rough.fillStyle='#505050'; ornament(rough,kind,0);
+    for(let i=0;i<120;i++) blot(grime,s,rr()*s,rr()*s,6+rr()*30,255,.2+rr()*.25);
+    for(let i=0;i<1100;i++) blot(hgt,s,rr()*s,rr()*s,1+rr()*4,rr()<.5?20:235,.35);                  // pitted, hammered
+    for(const q of [tone,rough,hgt,grime]) q.restore();
+  });
+  return kmat(data,[1,1,1],{metal:.95,rough:.25,bump:.006,tile:1,grime:.45,paint:colorTexture(c,false),rust:.35});
+}
+KM.bib=panelMaterial('bib','#3a2013');
+KM.orn=panelMaterial('panel','#43190f');
 
 /* ── geometry ── */
 function mergeGeo(list){
@@ -1765,159 +1818,205 @@ const K={ root:new THREE.Group(), bones:[] };
   K.chest=B(K.spine,0,.20,0);
   K.neck=B(K.chest,0,.23,0);
   K.head=B(K.neck,0,.10,.005);
+  const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+  /* a plate from a function of (u across, v down), with 0..1 uv for engraving */
+  const plate=(fn,nu=20,nv=12)=>{ const pos=[],uv=[],idx=[];
+    for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){ const p=fn(i/nu,j/nv); pos.push(p.x,p.y,p.z); uv.push(i/nu,1-j/nv); }
+    for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){ const a=j*(nu+1)+i,b=a+1,c=a+nu+1,d=c+1; idx.push(a,c,b,b,c,d); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  const rim=(fn,rad=.006,n=14)=>{ const pts=[]; for(let i=0;i<n;i++) pts.push(fn(i/n,0)); for(let i=0;i<n;i++) pts.push(fn(1,i/n)); for(let i=0;i<n;i++) pts.push(fn(1-i/n,1)); for(let i=0;i<n;i++) pts.push(fn(0,1-i/n)); return tube(pts,rad,true,5); };
+  const panel=(b,m,fn,{nu=20,nv=12,rad=.006,edgeMat='trim'}={})=>{ put(b,m,plate(fn,nu,nv)); put(b,edgeMat,rim(fn,rad)); };
 
-  /* hips: mail skirt, quilted gambeson below it, belt, padded seat */
+  /* hips: mail, quilted skirt, broad belt with a pointed front */
   const h=K.hips;
   put(h,'hose',loft([[-.13,.105,.09],[-.03,.155,.115],[.08,.14,.10]]));
-  put(h,'gamb',loft([[-.27,.215,.165],[-.12,.19,.145],[.07,.148,.108]],{seg:36,hem:a=>.09*Math.exp(-((Math.abs(a)<1?a:Math.abs(a)-Math.PI)**2)*14),bulge:a=>.025*Math.sin(a*14)}));
-  put(h,'mail',loft([[-.20,.205,.158],[-.08,.188,.142],[.09,.152,.112]],{seg:40,hem:a=>.018*Math.abs(Math.sin(a*9))+.06*Math.exp(-((a)**2)*18)}));
-  const belt=[.075,.168,.128];
-  put(h,'leather',loft([[.045,.170,.130],[.105,.160,.121]]), box(.075,-.03,.138,.04,.16,.014,0,0,.08));
-  put(h,'trim',xf(new THREE.TorusGeometry(.030,.0075,6,4),.03,.075,.138,0,0,Math.PI/4), rivets(belt,10,{r:.0065,grow:1.02}));
-  put(h,'leather',box(-.15,.0,.075,.075,.10,.045,0,-.9,0));                                   // pouch
-  put(h,'trim',ball(-.166,.02,.089,.009));
+  put(h,'gamb',loft([[-.24,.205,.158],[-.12,.19,.145],[.07,.148,.108]],{seg:36,hem:a=>.09*Math.exp(-((Math.abs(a)<1?a:Math.abs(a)-Math.PI)**2)*14),bulge:a=>.025*Math.sin(a*14)}));
+  put(h,'mail',loft([[-.22,.196,.152],[-.08,.186,.142],[.09,.152,.112]],{seg:40,hem:a=>.02*Math.abs(Math.sin(a*9))-.05*Math.exp(-((a)**2)*14)}));
+  const belt=[.075,.172,.132];
+  put(h,'dark',loft([[.035,.176,.136],[.115,.162,.122]]));
+  put(h,'trim',edge([.038,.176,.136],{rad:.0065}), edge([.112,.163,.123],{rad:.0065}), rivets(belt,14,{r:.007,grow:1.03}));
+  put(h,'trim',tube([V3(-.085,.045,.128),V3(0,-.012,.148),V3(.085,.045,.128)],.0085), xf(new THREE.OctahedronGeometry(.032),0,.075,.14,0,0,0,1,1,.4));
 
-  /* tassets hang from the belt and follow the thighs part of the way */
+  /* big pointed tassets over the thighs */
   K.tasset=[1,-1].map(side=>{
     const g=B(h,0,.05,0);
-    for(let i=0;i<4;i++){
-      const y=-.02-i*.058, gr=1+i*.055, a0=side>0?.10:-1.18, a1=side>0?1.18:-.10;
-      const ring=[y-.066,.188*gr,.148*gr];
-      put(g,'steel',loft([ring,[y,.176*gr,.136*gr]],{a0,a1,seg:14}));
-      put(g,i===3?'trim':'steel',edge(ring,{a0,a1,rad:.0048}));
-      put(g,'trim',rivets([y-.02,.182*gr,.142*gr],2,{a0:a0+.12,a1:a1-.12,r:.006}));
-    }
+    for(let i=0;i<2;i++){ const y=-.015-i*.048, ring=[y-.055,.190+i*.012,.150+i*.01], a0=side>0?.16:-1.42, a1=side>0?1.42:-.16;
+      put(g,i?'red':'steel',loft([ring,[y,.180+i*.01,.140+i*.008]],{a0,a1,seg:14})); put(g,'trim',edge(ring,{a0,a1,rad:.0055})); }
+    panel(g,'orn',(u,v)=>{ const a=side*lerp(.20,1.60,side>0?u:1-u), q=side>0?u:1-u;
+      const bottom=-.255-.085*Math.pow(Math.max(0,1-Math.abs(q-.55)*2.2),1.2);
+      const y=lerp(-.105,bottom,v), rx=.208+v*.040, rz=.166+v*.028; return V3(Math.sin(a)*rx,y,Math.cos(a)*rz); },{nu:18,nv:8,rad:.0075});
     return g;
   });
-  for(const side of [1,-1]) for(let i=0;i<3;i++){                                              // side and rear faulds
-    const y=.04-i*.06, gr=1+i*.06, o={a0:side>0?1.25:-2.9,a1:side>0?2.9:-1.25,seg:14}, ring=[y-.07,.19*gr,.150*gr];
-    put(h,'steel',loft([ring,[y,.178*gr,.138*gr]],o)); put(h,'steel',edge(ring,{...o,rad:.0045}));
+  for(const side of [1,-1]) for(let i=0;i<4;i++){
+    const y=.04-i*.058, gr=1+i*.065, o={a0:side>0?1.45:-2.95,a1:side>0?2.95:-1.45,seg:14}, ring=[y-.07,.19*gr,.150*gr];
+    put(h,i&1?'red':'steel',loft([ring,[y,.178*gr,.138*gr]],o)); put(h,'trim',edge(ring,{...o,rad:.0045}));
   }
 
-  /* waist and cuirass */
+  /* waist lames that dip to a point, then the cuirass */
   const s=K.spine;
   put(s,'mail',loft([[-.02,.147,.108],[.09,.135,.098],[.21,.152,.112]]));
-  for(let i=0;i<3;i++){ const y=.0+i*.045, ring=[y,.167-i*.008,.128-i*.007,.004];
-    put(s,'steel',loft([ring,[y+.056,.156-i*.006,.118-i*.005,.004]])); put(s,'steel',edge(ring,{rad:.0045})); }
-  const ridge=(a,y)=>.075*Math.exp(-a*a*26)*clamp((.22-Math.abs(y-.02))*6,0,1);
+  for(let i=0;i<4;i++){ const y=-.005+i*.042, rx=.170-i*.007, rz=.132-i*.006, dip=a=>-.032*Math.exp(-a*a*7);
+    put(s,i&1?'steel':'dark',loft([[y,rx,rz,.004],[y+.052,rx-.012,rz-.01,.004]],{seg:36,hem:dip}));
+    const pts=[]; for(let k=0;k<24;k++){ const a=-Math.PI+k/24*6.2832, p=ringPoint([y,rx*1.015,rz*1.015,.004],a); p.y+=dip(a); pts.push(p); }
+    put(s,i&1?'trim':'steel',tube(pts,.0042,true,5)); }
+  const ridge=(a,y)=>.085*Math.exp(-a*a*22)*clamp((.22-Math.abs(y-.02))*6,0,1);
   const c=K.chest;
-  const cr=[[-.085,.158,.120,.006],[-.02,.170,.132,.012],[.06,.200,.146,.016],[.13,.205,.133,.008],[.19,.170,.108,0],[.225,.095,.080,0]];
+  const cr=[[-.085,.160,.122,.006],[-.02,.174,.134,.012],[.06,.208,.150,.016],[.13,.214,.138,.008],[.19,.180,.112,0],[.228,.100,.084,0]];
   put(c,'steel',loft(cr,{seg:48,bulge:ridge,sub:4}));
-  put(c,'trim',edge(cr[0],{bulge:ridge,rad:.009}), edge(cr[5],{rad:.009}));
-  put(c,'trim',rivets([-.055,.165,.127,.009],13,{a0:-2.9,a1:2.9,bulge:ridge}));
-  for(const sx of [1,-1]){
-    put(c,'trim',tube([[.16*sx,.17,.052],[.125*sx,.12,.116],[.075*sx,.085,.147],[.012*sx,.075,.164]].map(v=>new THREE.Vector3(...v)),.0045));
-    put(c,'leather',tube([[.11*sx,.19,.075],[.12*sx,.235,0],[.11*sx,.19,-.085]].map(v=>new THREE.Vector3(...v)),.014));
-    put(c,'trim',ball(.112*sx,.185,.094,.013,10,8,1,1,.5));
-  }
-  put(c,'trim',xf(new THREE.OctahedronGeometry(.028),0,.115,.160,0,0,0,.75,1.2,.35));
-  const onPlate=(a,y)=>{ let i=0; while(i<cr.length-2&&y>cr[i+1][0]) i++; const A=cr[i], B_=cr[i+1], t=clamp((y-A[0])/(B_[0]-A[0]),0,1);
-    return ringPoint([y,lerp(A[1],B_[1],t)*1.035,lerp(A[2],B_[2],t)*1.045,lerp(A[3],B_[3],t)],a,ridge); };
-  for(const sx of [1,-1]){
-    const curl=(a0,y0,r0,turns,rad)=>{ const pts=[]; for(let i=0;i<=28;i++){ const t=i/28, th=t*turns*6.283, r=r0*(1-.8*t); pts.push(onPlate(sx*(a0+Math.cos(th)*r*6.5),y0+Math.sin(th)*r)); } put(c,'trim',tube(pts,rad)); };
-    curl(.46,.098,.052,1.6,.0065); curl(.24,.040,.026,1.4,.0048); curl(.82,.050,.030,1.3,.0048);
-    put(c,'trim',tube([[1.05,.180],[.70,.160],[.34,.150],[0,.128]].map(([a,y])=>onPlate(sx*a,y)),.009));
-  }
-  put(c,'mail',loft([[.17,.16,.11],[.245,.075,.072]]));
-  put(c,'steel',loft([[.205,.115,.096],[.255,.080,.078],[.285,.078,.076]])); put(c,'trim',edge([.205,.115,.096],{rad:.006}));
+  put(c,'trim',edge(cr[0],{bulge:ridge,rad:.0085}));
+  put(c,'trim',rivets([-.055,.168,.130,.009],13,{a0:-2.9,a1:2.9,bulge:ridge}));
+  for(const sx of [1,-1]) put(c,'leather',tube([V3(.12*sx,.19,.075),V3(.13*sx,.238,0),V3(.12*sx,.19,-.085)],.017));
+  const onPlate=(a,y,k)=>{ let i=0; while(i<cr.length-2&&y>cr[i+1][0]) i++; const A=cr[i], B_=cr[i+1], t=clamp((y-A[0])/(B_[0]-A[0]),0,1);
+    return ringPoint([y,lerp(A[1],B_[1],t)*k,lerp(A[2],B_[2],t)*(k+.015),lerp(A[3],B_[3],t)],a,ridge); };
+  // the engraved upper breastplate: wide winged corners, a low point at the centre
+  const bib=(u,v)=>{ const q=u*2-1, aq=Math.abs(q), top=.212+.050*Math.pow(aq,5)-.022*(1-aq), bot=lerp(-.012,.085,Math.pow(aq,.85));
+    const y=lerp(top,bot,v), a=q*lerp(1.22,.82,v), k=1.09+.035*Math.sin(v*Math.PI)+.09*Math.pow(aq,6)*(1-v);
+    const p=onPlate(a,Math.min(y,.21),k); p.y=y; return p; };
+  panel(c,'bib',bib,{nu:40,nv:18,rad:.0095});
+  for(const sx of [1,-1]){ const q=u=>.5+sx*u*.5;
+    put(c,'trim',tube([[.10,.62],[.34,.30],[.62,.34],[.70,.55],[.56,.68],[.46,.54]].map(([u,v])=>{ const p=bib(q(u),v); p.z+=.006; p.x+=sx*.002; return p; }),.0062)); }
+  put(c,'trim',xf(new THREE.OctahedronGeometry(.024),0,.07,.182,0,0,0,.8,1.4,.4));
+  // high standing collar
+  put(c,'mail',loft([[.17,.16,.11],[.245,.078,.075]]));
+  put(c,'dark',loft([[.195,.128,.108],[.255,.090,.088],[.318,.092,.096]],{seg:36,hem:a=>0}));
+  put(c,'trim',edge([.318,.092,.096],{rad:.0075}), edge([.200,.126,.106],{rad:.006}));
+  put(K.neck,'mail',loft([[-.02,.072,.072],[.11,.058,.060]]));
 
-  put(K.neck,'mail',loft([[-.02,.074,.074],[.10,.062,.064]]));
-
-  /* close helmet */
+  /* rounded, ridged helmet */
   const hd=K.head;
-  put(hd,'void',ball(0,.052,0,.093,18,14,1,1.12,1.06));
-  const skull=[[.074,.116,.134],[.115,.113,.133,-.003],[.152,.094,.116,-.006],[.176,.060,.080,-.008],[.188,.012,.018,-.008]];
-  put(hd,'steel',loft(skull,{seg:40,sub:4}));
-  put(hd,'steel',loft([[-.075,.104,.112,-.004],[-.02,.110,.122,-.006],[.075,.116,.134]],{a0:1.3,a1:Math.PI*2-1.3,seg:32}));
-  for(let i=0;i<2;i++){ const ring=[-.095-i*.028,.118+i*.018,.128+i*.02,-.012];
-    put(hd,'steel',loft([ring,[-.062-i*.028,.104+i*.014,.112+i*.018,-.008]],{a0:1.5,a1:Math.PI*2-1.5,seg:24})); put(hd,'steel',edge(ring,{a0:1.5,a1:Math.PI*2-1.5,rad:.004})); }
-  put(hd,'trim',edge([.078,.117,.135],{rad:.0065}));
-  put(hd,'trim',tube([[0,.085,.137],[0,.135,.125],[0,.180,.080],[0,.200,0],[0,.180,-.085],[0,.125,-.133],[0,.07,-.140]].map(v=>new THREE.Vector3(...v)),.009,false,8));
-  for(const sx of [1,-1]){                                                   // swept gold wings at the temples
-    [[.235,.030,.10],[.190,.028,.38],[.145,.025,.66],[.100,.022,.95]].forEach(([len,r,back],i)=>{
-      const g=new THREE.ConeGeometry(r,len,6); g.translate(0,len/2,0); g.scale(.38,1,1); g.rotateX(-back); g.rotateZ(-sx*.22);
-      g.translate(sx*(.119+i*.004),.045-i*.012,-.008-i*.008); put(hd,i%2?'steel':'trim',g);
-    });
-    put(hd,'trim',ball(sx*.121,.045,-.006,.024,10,8,.6,1,1));
-  }
-  /* the visor pivots at the temples */
-  K.visor=bone(hd,0,.052,.01); K.bones.push(K.visor);
-  const snout=(a,y)=>.20*Math.exp(-a*a*5)*clamp(1-Math.abs(y+.02)*7,0,1);
-  const va={a0:-1.55,a1:1.55,seg:36,bulge:snout,sub:4};
-  const upper=[[-.026,.122,.133,-.004],[.022,.121,.132,-.005]];
-  const lower=[[-.135,.088,.106,-.002],[-.095,.112,.129,-.004],[-.042,.122,.133,-.004]];
-  put(K.visor,'steel',loft(upper,va), loft(lower,va));
-  put(K.visor,'trim',edge(upper[0],{...va,rad:.0048}), edge(lower[2],{...va,rad:.0048}), edge(lower[0],{...va,rad:.0065}));
-  put(K.visor,'dark',box(0,-.034,.155,.012,.02,.02));
-  for(const sx of [1,-1]) put(K.visor,'trim',tube([[.012,-.024],[.45,-.008],[.95,.014]].map(([a,y])=>ringPoint([y,.126,.138,-.004],sx*a,snout)),.0055));
+  put(hd,'void',ball(0,.052,0,.091,18,14,1,1.12,1.06));
+  const skull=[[.066,.118,.137],[.112,.117,.136,-.003],[.156,.099,.121,-.006],[.188,.064,.084,-.008],[.206,.008,.012,-.008]];
+  put(hd,'copper',loft(skull,{seg:40,sub:5,bulge:a=>.07*Math.exp(-a*a*40)+.03*Math.exp(-((Math.abs(a)-Math.PI)**2)*40)}));
+  put(hd,'steel',loft([[-.085,.100,.108,-.004],[-.02,.112,.124,-.006],[.068,.118,.137]],{a0:1.25,a1:Math.PI*2-1.25,seg:32}));
+  for(let i=0;i<2;i++){ const ring=[-.105-i*.028,.114+i*.020,.122+i*.022,-.012];
+    put(hd,'steel',loft([ring,[-.07-i*.028,.100+i*.016,.108+i*.020,-.008]],{a0:1.5,a1:Math.PI*2-1.5,seg:24})); put(hd,'trim',edge(ring,{a0:1.5,a1:Math.PI*2-1.5,rad:.004})); }
+  put(hd,'trim',edge([.068,.119,.138],{rad:.006}));
+  put(hd,'trim',tube([V3(0,.072,.150),V3(0,.125,.146),V3(0,.175,.103),V3(0,.214,0),V3(0,.190,-.09),V3(0,.12,-.137),V3(0,.06,-.142)],.0065,false,8));
+
+  /* tall feathered wings rising from the temples */
   for(const sx of [1,-1]){
-    for(let j=0;j<3;j++)for(let i=0;i<4;i++){ const a=sx*(.34+i*.13+(j&1)*.06), y=-.062-j*.019, p=ringPoint([y,.119-j*.006,.133-j*.008,-.004],a,snout); put(K.visor,'void',ball(p.x,p.y,p.z,.0052,6,4)); }
-    put(K.visor,'trim',xf(new THREE.CylinderGeometry(.021,.021,.014,12),sx*.123,.0,-.004,0,0,Math.PI/2), ball(sx*.133,0,-.004,.008));
+    const sh=new THREE.Shape();      // x = toward the back, y = up
+    sh.moveTo(-.030,-.035); sh.bezierCurveTo(-.040,.05,-.022,.16,.052,.268);
+    sh.lineTo(.050,.188); sh.lineTo(.086,.212); sh.lineTo(.070,.128); sh.lineTo(.103,.148); sh.lineTo(.077,.072); sh.lineTo(.102,.082); sh.lineTo(.062,.012);
+    sh.quadraticCurveTo(.040,-.040,-.030,-.035);
+    const shape=()=>new THREE.ExtrudeGeometry(sh,{depth:.007,bevelEnabled:true,bevelThickness:.004,bevelSize:.004,bevelSegments:1,curveSegments:14});
+    const yaw=.92;                    // angled so the face of the wing shows from the front
+    const back=V3(sx*Math.sin(yaw),0,-Math.cos(yaw)), up=V3(sx*.20,.975,-.06).normalize();
+    const M=new THREE.Matrix4().makeBasis(back,up,back.clone().cross(up).normalize()).setPosition(sx*.112,.038,.006);
+    const place=g=>{ g.applyMatrix4(M); g.computeVertexNormals(); return g; };
+    put(hd,'copper',place(shape()));
+    const line=(pts,r)=>{ for(const z of [-.006,.013]) put(hd,'trim',tube(pts.map(([x,y])=>V3(x,y,z).applyMatrix4(M)),r)); };
+    line([[-.030,-.030],[-.036,.06],[-.016,.165],[.050,.262]],.0065);
+    line([[-.012,.0],[-.004,.09],[.050,.185]],.0036); line([[.004,-.005],[.028,.065],[.072,.128]],.0036); line([[.016,-.012],[.046,.030],[.074,.074]],.0036);
+    put(hd,'trim',ball(sx*.120,.040,.002,.027,12,10,.6,1,1));
+  }
+
+  /* closed faceplate with two slanted eye slits; pivots at the temples */
+  K.visor=bone(hd,0,.052,.01); K.bones.push(K.visor);
+  const face=(u,v)=>{ const q=u*2-1, a=q*lerp(1.5,1.05,v*v), y=lerp(.020,-.108-.050*Math.pow(1-Math.abs(q),1.6),v);
+    const nose=.19*Math.exp(-a*a*11)*(1-.45*v), k=1-.26*Math.pow(v,2.4);
+    return V3(Math.sin(a)*.126*k*(1+nose*.35), y, -.004+Math.cos(a)*.139*k*(1+nose)); };
+  put(K.visor,'steel',plate(face,34,18));
+  put(K.visor,'copper',plate((u,v)=>{ const p=face(.5+(u-.5)*.10,v*.96); p.z+=.004; return p; },4,14));
+  put(K.visor,'trim',rim(face,.0046,18));
+  const onFace=(q,y,lift)=>{ const u=(q+1)/2; let lo=0,hi=1; for(let i=0;i<16;i++){ const m=(lo+hi)/2; if(face(u,m).y>y) lo=m; else hi=m; } const p=face(u,lo); p.z+=lift; p.x*=1.012; return p; };
+  for(const sx of [1,-1]){
+    // inner end low, outer end high: a fierce V
+    put(K.visor,'void',plate((u,v)=>{ const q=sx*lerp(.07,.66,u), mid=lerp(-.040,-.002,u), half=.0085*Math.sin(Math.PI*clamp(u*.9+.05,0,1)); return onFace(q,mid+half*(1-2*v),.0055); },14,2));
+    put(K.visor,'trim',tube([0,.25,.5,.75,1].map(u=>onFace(sx*lerp(.05,.72,u),lerp(-.028,.012,u),.007)),.0046));
+    put(K.visor,'dark',tube([0,.3,.6,1].map(u=>onFace(sx*lerp(.10,.60,u),lerp(-.095,-.055,u),.003)),.0028));
+    put(K.visor,'trim',xf(new THREE.CylinderGeometry(.022,.022,.014,12),sx*.126,.0,-.004,0,0,Math.PI/2), ball(sx*.136,0,-.004,.008));
   }
 
   /* arms */
   K.arm=[1,-1].map(sx=>{
     const sh=B(c,sx*.228,.165,-.008), up=B(sh,0,0,0), el=B(up,sx*.012,-.29,0), fo=B(el,0,0,0), hand=B(fo,0,-.255,.004);
     const paul=B(sh,0,0,0);
-    put(up,'mail',ball(0,-.01,0,.072,12,10), loft([[-.30,.050,.050],[-.15,.060,.060],[0,.068,.068]]));
-    put(up,'steel',loft([[-.245,.058,.060],[-.17,.068,.070],[-.09,.072,.074]]));
-    put(up,'trim',edge([-.245,.058,.060],{rad:.0048}));
-    put(up,'leather',loft([[-.175,.070,.072],[-.155,.071,.073]]));
-    for(let i=0;i<4;i++){                                                   // layered pauldron
-      const y=.104-i*.052, r=.092+Math.sin(Math.min(i+1,3)/3*1.57)*.060;
-      const rings=i===0?[[y-.052,r+.012,r+.018],[y-.018,r-.012,r-.004],[y+.004,.012,.012]]:[[y-.052,r+.012,r+.016],[y+.004,r-.006,r-.002]];
-      const o=sx>0?{a0:-.75,a1:3.9}:{a0:-3.9,a1:.75};
-      const g=[loft(rings,{...o,seg:24})], e=[edge(rings[0],{...o,rad:i===3?.0075:.0048})], rv=rivets([y-.028,r+.009,r+.012],3,{a0:sx>0?.2:-2.4,a1:sx>0?2.4:-.2,r:.0062});
-      const T=x=>xf(x,sx*.012,0,0,0,0,-sx*.16);
-      put(paul,'steel',g.map(T)); put(paul,i===3?'trim':'steel',e.map(T)); put(paul,'trim',rv.map(T));
-    }
-    { const o=sx>0?{a0:.35,a1:2.8,seg:18}:{a0:-2.8,a1:-.35,seg:18}, lip=[.135,.172,.160], T=x=>xf(x,sx*.018,0,0,0,0,-sx*.16);
-      put(paul,'steel',T(loft([[.055,.112,.116],[.095,.140,.138],lip],o))); put(paul,'trim',T(edge(lip,{...o,rad:.010})));
-      put(paul,'trim',T(xf(new THREE.TorusGeometry(.032,.007,6,16),sx*.150,.020,0,0,Math.PI/2,0))); }
-    put(el,'mail',ball(0,0,0,.053,10,8));
-    put(el,'steel',ball(0,-.002,-.022,.060,16,10,.98,1.05,.9), xf(new THREE.CylinderGeometry(.056,.04,.014,14),sx*.058,0,-.004,0,0,Math.PI/2));
-    put(el,'trim',ball(sx*.068,0,-.004,.012), xf(new THREE.TorusGeometry(.05,.0045,5,18),sx*.064,0,-.004,0,Math.PI/2,0));
-    put(fo,'steel',loft([[-.225,.037,.035],[-.14,.049,.048],[-.035,.057,.055]]));
-    put(fo,'trim',edge([-.050,.056,.054],{rad:.0048}), edge([-.212,.039,.037],{rad:.0048}));
-    put(fo,'leather',loft([[-.15,.050,.050],[-.128,.053,.052]]));
-    put(fo,'trim',box(0,-.139,-.052,.022,.028,.008));
-    put(hand,'steel',loft([[-.022,.040,.038],[.030,.046,.044],[.058,.057,.054]]));
-    put(hand,'trim',edge([.058,.057,.054],{rad:.0045}), rivets([.036,.049,.047],6,{a0:-2.8,a1:2.8,r:.0055}));
-    put(hand,'leather',ball(0,-.048,.004,.034,10,8,.85,1.1,1.05));
-    for(let f=0;f<4;f++){ const z=-.026+f*.0185;                          // finger lames curled round a grip
-      for(let k=0;k<3;k++){ const a=.25+k*.85; put(hand,'dark',box(sx*(.028-Math.sin(a)*.030),-.052-Math.cos(a)*.030-.002*k,z,.018,.033,.0170,0,0,sx*a)); }
-      put(hand,'dark',xf(new THREE.ConeGeometry(.0085,.030,5),-sx*.010,-.040,z,0,0,sx*2.5)); }
-    put(hand,'steel',box(sx*.026,-.040,0,.014,.05,.075), box(-sx*.016,-.052,.038,.022,.048,.022,.5,0,sx*.3));
-    return {sh,up,el,fo,hand,paul,sx};
+    put(up,'mail',ball(0,-.01,0,.074,12,10), loft([[-.30,.052,.052],[-.15,.062,.062],[0,.07,.07]]));
+    for(let i=0;i<4;i++){ const y=-.085-i*.047, r=.090-i*.008, ring=[y-.052,r,r+.004];
+      put(up,i&1?'red':'steel',loft([ring,[y,r-.008,r-.004]])); put(up,i&1?'trim':'dark',edge(ring,{rad:.0046})); }
+    /* wide roof-like pauldron with a flared, upturned lip */
+    const tilt=g=>xf(g,sx*.016,.004,0,0,0,-sx*.20);
+    const cap=(u,v)=>{ const a=lerp(-2.45,2.45,u), outward=Math.cos(a);                     // a = 0 points away from the body
+      const corner=1+.16*Math.pow(Math.abs(Math.sin(2*a)),5), e=v*1.0;
+      const rx=(outward>0?.205:.135)*corner, rz=.168*corner;
+      const r=Math.sin(e*Math.PI*.5*.94+.09), flare=Math.pow(Math.max(0,v-.78)/.22,2);
+      const y=.128*Math.cos(v*Math.PI*.5)-.010-.030*v*v+flare*.040*Math.max(0,outward+.25);
+      return V3(sx*(.020+Math.cos(a)*r*rx), y, Math.sin(a)*r*rz); };
+    put(paul,'orn',tilt(plate(cap,34,12)));
+    put(paul,'trim',tilt(tube([...Array(35)].map((_,i)=>cap(i/34,1)),.0095)), tilt(tube([...Array(35)].map((_,i)=>{ const p=cap(i/34,.70); p.y+=.004; return p; }),.0048)));
+    put(paul,'dark',tilt(tube([...Array(17)].map((_,i)=>{ const p=cap(.5,1-i/16); p.y+=.006; return p; }),.0075)));
+    for(const u of [0,1]) put(paul,'trim',tilt(tube([...Array(13)].map((_,i)=>cap(u,i/12)),.006)));
+    for(let i=0;i<9;i++){ const p=cap(.08+i*.105,.90); put(paul,'trim',tilt(ball(p.x,p.y+.004,p.z,.0078,6,4))); }
+    for(let j=0;j<2;j++){ const under=(u,v)=>{ const p=cap(lerp(.08,.92,u),.99); return V3(p.x*(.93-j*.09)-sx*v*.01, p.y-.012-j*.040-v*.046, p.z*(.93-j*.08)); };
+      put(paul,'steel',tilt(plate(under,26,3))); put(paul,'trim',tilt(tube([...Array(27)].map((_,i)=>under(i/26,1)),.0055))); }
+    /* elbow with a swept fin */
+    put(el,'mail',ball(0,0,0,.055,10,8));
+    put(el,'copper',ball(0,-.002,-.028,.060,16,10,.98,1.05,.95));
+    put(el,'trim',xf(new THREE.ConeGeometry(.026,.10,8),sx*.022,.030,-.082,-2.15,0,-sx*.3,1,1,.5), ball(sx*.064,0,-.006,.015));
+    /* flared forearm guard, rising past the elbow on the outside */
+    const vam=(u,v)=>{ const a=u*Math.PI*2-Math.PI+sx*Math.PI/2, out=Math.max(0,Math.cos(a-sx*Math.PI/2));       // seam on the inner side
+      const top=.005+.105*Math.pow(out,3), y=lerp(top,-.232,v), r=lerp(.078+.040*out*out,.039,Math.pow(v,.62));
+      return V3(Math.sin(a)*r, y, Math.cos(a)*r*.96); };
+    put(fo,'orn',plate(vam,30,10));
+    put(fo,'trim',tube([...Array(30)].map((_,i)=>vam(i/30,0)),.0085,true,5), tube([...Array(30)].map((_,i)=>vam(i/30,1)),.006,true,5));
+    put(fo,'dark',loft([[-.165,.056,.056],[-.140,.062,.062]]));
+    /* gauntlet shaped like a human hand: palm, four jointed fingers and a thumb; palm faces the thigh */
+    put(hand,'red',loft([[-.014,.030,.033],[.030,.050,.049],[.070,.072,.068]]));
+    put(hand,'trim',edge([.070,.072,.068],{rad:.0062}), rivets([.038,.055,.053],6,{a0:-2.8,a1:2.8,r:.006}));
+    put(hand,'leather',loft([[-.078,.0125,.037],[-.050,.0165,.039],[-.022,.019,.033],[.004,.026,.028]]));
+    put(hand,'leather',ball(-sx*.008,-.030,.019,.0165,10,8,.85,1.35,1));
+    put(hand,'copper',ball(sx*.010,-.042,0,.030,12,9,.36,1.15,1.1));
+    put(hand,'trim',tube([V3(sx*.015,-.071,-.031),V3(sx*.019,-.075,0),V3(sx*.015,-.071,.031)],.0036));
+    const seg=(b,m,a,c,r0,r1)=>{ const d=c.clone().sub(a), mid=a.clone().add(c).multiplyScalar(.5);
+      const g=new THREE.CylinderGeometry(r1,r0,d.length(),9); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0,1,0),d.normalize())); g.translate(mid.x,mid.y,mid.z);
+      put(b,m,g); put(b,m,ball(c.x,c.y,c.z,r1,9,7)); };
+    const f1=B(hand,0,-.076,0), f2=B(f1,0,-.034,0), th=B(hand,-sx*.010,-.022,.030);
+    /* little, ring, middle, index */
+    [[-.0285,.008,.019,.016,.0084],[-.0095,.001,.024,.019,.0093],[.0095,-.002,.027,.020,.0097],[.0285,.001,.023,.019,.0095]].forEach(([z,dy,l2,l3,r])=>{
+      const a=V3(0,dy,z), b=V3(0,-.034,z), c=V3(0,-.034-l2,z), d=V3(-sx*.004,-.034-l2-l3,z);
+      put(f1,'leather',ball(a.x,a.y,a.z,r*1.05,9,7)); seg(f1,'leather',a,b,r,r*.92);
+      seg(f2,'leather',V3(0,0,z),V3(0,-l2,z),r*.92,r*.84); seg(f2,'leather',V3(0,-l2,z),d.sub(V3(0,-.034,0)),r*.84,r*.72);
+      put(f1,'copper',ball(sx*r*.65,(a.y+b.y)/2,z,r*.8,8,6,.45,1.7,.95)); put(f2,'copper',ball(sx*r*.6,-l2*.5,z,r*.72,8,6,.45,1.6,.95)); });
+    const t1=V3(-sx*.006,-.028,.017), t2=V3(-sx*.011,-.052,.024);
+    put(th,'leather',ball(0,0,0,.0125,9,7)); seg(th,'leather',V3(0,0,0),t1,.0122,.0105); seg(th,'leather',t1,t2,.0105,.0083);
+    put(th,'copper',ball(sx*.006,-.040,.022,.0072,8,6,.55,1.6,1));
+    return {sh,up,el,fo,hand,paul,sx,f1,f2,th,curl:[.3,.4,.2],beat:0};
   });
 
   /* legs */
   K.leg=[1,-1].map(sx=>{
     const th=B(h,sx*.098,-.03,0), kn=B(th,0,-.43,0), ft=B(kn,0,-.41,0);
-    put(th,'hose',loft([[-.43,.056,.058],[-.22,.078,.082],[-.02,.090,.094],[.05,.07,.07]]));
-    put(th,'mail',loft([[-.20,.084,.088],[-.04,.097,.101],[.03,.088,.09]],{hem:a=>.012*Math.abs(Math.sin(a*8))}));
-    const cu=[[-.375,.069,.076,.006],[-.24,.090,.098,.008],[-.11,.101,.108,.006]];
-    put(th,'steel',loft(cu,{a0:-2.0,a1:2.0,seg:28,sub:3}));
-    put(th,'trim',edge(cu[2],{a0:-2,a1:2,rad:.0055}), edge(cu[0],{a0:-2,a1:2,rad:.005}), tube([-.36,-.25,-.12].map((y,i)=>new THREE.Vector3(0,y,[.084,.108,.115][i])),.0042));
-    for(const y of [-.30,-.16]) put(th,'leather',loft([[y,.083,.088],[y+.022,.086,.091]],{a0:1.7,a1:4.6,seg:16}));
-    put(kn,'mail',ball(0,0,0,.060,12,10));
-    put(kn,'steel',ball(0,-.004,.033,.064,18,12,1,1.08,.82));
-    for(const y of [.052,-.056]) put(kn,'steel',loft([[y-.022,.068,.074,.01],[y+.022,.068,.074,.01]],{a0:-1.7,a1:1.7,seg:18}), edge([y>0?y+.022:y-.022,.068,.074,.01],{a0:-1.7,a1:1.7,rad:.004}));
-    put(kn,'steel',xf(new THREE.CylinderGeometry(.052,.036,.012,16),sx*.070,0,.008,0,0,Math.PI/2));
-    put(kn,'trim',ball(sx*.079,0,.008,.011), ball(0,-.004,.088,.010));
-    const gv=[[-.395,.047,.052,.002],[-.33,.045,.050,0],[-.20,.070,.078,-.008],[-.09,.063,.068,.002],[-.055,.060,.064,.004]];
-    put(kn,'steel',loft(gv,{seg:30,sub:4,bulge:a=>.06*Math.exp(-a*a*14)}));
-    put(kn,'trim',edge(gv[0],{rad:.0055}), edge(gv[4],{rad:.0055}));
-    put(kn,'leather',loft([[-.27,.064,.072,-.006],[-.248,.069,.077,-.007]],{a0:1.6,a1:4.7,seg:16}));
-    put(kn,'trim',rivets([-.37,.048,.053,.002],5,{a0:-1.6,a1:1.6,r:.0055}));
-    /* sabaton: overlapping lames toward a pointed toe; sole at y = -.10 below the ankle */
-    put(ft,'mail',ball(0,.0,0,.047,10,8));
-    put(ft,'steel',ball(0,-.048,-.012,.056,14,10,.98,.88,1.15));
-    for(let i=0;i<6;i++){ const z=.022+i*.030, w=.060*(1-i*i*.022), hh=.066-i*.0085;
+    put(th,'hose',loft([[-.43,.058,.060],[-.22,.080,.084],[-.02,.092,.096],[.05,.07,.07]]));
+    put(th,'mail',loft([[-.20,.086,.090],[-.04,.099,.103],[.03,.090,.092]],{hem:a=>.012*Math.abs(Math.sin(a*8))}));
+    const cu=(u,v)=>{ const a=lerp(-2.15,2.15,u), y=lerp(-.09+.045*Math.exp(-((a-sx*1.2)**2)*2),-.372,v);
+      const r=lerp(.110,.074,v*v)+.008*Math.sin(v*Math.PI), k=1+.10*Math.exp(-a*a*16);
+      return V3(Math.sin(a)*r, y, .007+Math.cos(a)*r*1.07*k); };
+    panel(th,'orn',cu,{nu:26,nv:12,rad:.0062});
+    put(th,'dark',tube([0,.33,.66,1].map(v=>{ const p=cu(.5,v); p.z+=.004; return p; }),.0055));
+    for(const y of [-.30,-.16]) put(th,'leather',loft([[y,.083,.090],[y+.022,.088,.095]],{a0:1.9,a1:4.4,seg:16}));
+    /* pointed knee cop with a fan wing */
+    put(kn,'mail',ball(0,0,0,.062,12,10));
+    put(kn,'copper',ball(0,-.002,.036,.070,18,12,1,1.12,.86));
+    put(kn,'trim',xf(new THREE.ConeGeometry(.030,.085,4),0,.078,.072,.38,Math.PI/4,0,1,1,.45), tube([V3(0,.07,.092),V3(0,0,.101),V3(0,-.075,.078)],.0075));
+    for(const y of [.058,-.062]) put(kn,'steel',loft([[y-.024,.072,.078,.01],[y+.024,.072,.078,.01]],{a0:-1.7,a1:1.7,seg:18})), put(kn,'trim',edge([y>0?y+.024:y-.024,.072,.078,.01],{a0:-1.7,a1:1.7,rad:.0046}));
+    put(kn,'orn',xf(new THREE.CylinderGeometry(.064,.040,.014,7),sx*.076,0,.006,0,0,sx*Math.PI/2));
+    put(kn,'trim',xf(new THREE.TorusGeometry(.064,.006,5,7),sx*.083,0,.006,0,Math.PI/2,0), ball(sx*.086,0,.006,.014));
+    const gv=[[-.395,.050,.055,.002],[-.33,.047,.053,0],[-.20,.074,.083,-.008],[-.09,.067,.072,.002],[-.055,.063,.067,.004]];
+    put(kn,'red',loft(gv,{seg:30,sub:4,bulge:a=>.09*Math.exp(-a*a*16)}));
+    put(kn,'trim',edge(gv[0],{rad:.0062}), edge(gv[4],{rad:.0058}));
+    for(const m of [1,-1]) put(kn,'trim',tube([[1.15,-.07],[.55,-.14],[.12,-.24],[0,-.36]].map(([a,y])=>{ const i=y>-.20?2:1, A=gv[i], Bb=gv[i+1], t=clamp((y-A[0])/(Bb[0]-A[0]),0,1);
+      const p=ringPoint([y,lerp(A[1],Bb[1],t)*1.04,lerp(A[2],Bb[2],t)*1.05,lerp(A[3],Bb[3],t)],m*a,q=>.09*Math.exp(-q*q*16)); return p; }),.0042));
+    put(kn,'leather',loft([[-.27,.068,.076,-.006],[-.248,.073,.081,-.007]],{a0:1.6,a1:4.7,seg:16}));
+    /* sabaton: copper lames to a sharp toe; sole at y = -.10 below the ankle */
+    put(ft,'mail',ball(0,.0,0,.049,10,8));
+    put(ft,'steel',ball(0,-.048,-.012,.058,14,10,.98,.88,1.15));
+    put(ft,'trim',loft([[-.012,.062,.070],[.012,.056,.064]],{seg:18}));
+    for(let i=0;i<6;i++){ const z=.022+i*.030, w=.063*(1-i*i*.021), hh=.068-i*.0085;
       const g=new THREE.CylinderGeometry(w*.86,w,.042,18,1,true,Math.PI*.5,Math.PI); g.rotateX(Math.PI/2); g.scale(1,hh/w,1); g.translate(0,-.088,z);
-      put(ft,'steel',g); put(ft,'steel',xf(new THREE.TorusGeometry(w,.0038,4,16,Math.PI),0,-.088,z-.019,0,0,0,1,hh/w,1)); }
-    put(ft,'steel',xf(new THREE.ConeGeometry(.030,.085,12),0,-.079,.222,Math.PI/2,0,0,1,1,.7));
-    put(ft,'leather',box(0,-.093,.068,.106,.016,.25), box(0,-.093,-.045,.088,.016,.06));
+      put(ft,i>2?'copper':'steel',g); put(ft,'trim',xf(new THREE.TorusGeometry(w,.0036,4,16,Math.PI),0,-.088,z-.019,0,0,0,1,hh/w,1)); }
+    put(ft,'copper',xf(new THREE.ConeGeometry(.031,.11,8),0,-.079,.232,Math.PI/2,0,0,1,1,.7));
+    put(ft,'leather',box(0,-.093,.068,.108,.016,.25), box(0,-.093,-.045,.090,.016,.06));
     const heel=new THREE.Object3D(); heel.position.set(0,-.101,-.06); ft.add(heel);
     const toe=new THREE.Object3D(); toe.position.set(0,-.101,.19); ft.add(toe);
     return {th,kn,ft,heel,toe,sx};
@@ -1986,23 +2085,6 @@ K.scabbard=bone(null);
   put(K.scabbard,'trim',ball(0,-.83,0,.018,8,6,1,1.3,.55));
   K.hips.add(K.scabbard); K.scabbard.position.set(.205,.045,-.045); K.scabbard.rotation.set(.48,0,.20);
 }
-/* arrows lodged in the armour: [bone, point of entry, direction, length] */
-const arrow=(b,at,dir,len)=>{
-  const d=new THREE.Vector3(...dir).normalize(), q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d);
-  const place=g=>{ g.applyQuaternion(q); g.translate(...at); return g; };
-  const shaft=new THREE.CylinderGeometry(.0065,.0065,len,6); shaft.translate(0,len/2,0); put(b,'wood',place(shaft));
-  for(let i=0;i<3;i++){ const f=new THREE.BoxGeometry(.034,.085,.0025); f.translate(.018,len-.055,0); f.rotateY(i*2.094); put(b,'dark',place(f)); }
-};
-arrow(K.chest,[.19,.20,-.05],[.05,1,-.08],.52);
-arrow(K.chest,[-.20,.17,-.07],[-.75,.75,-.25],.44);
-arrow(K.chest,[-.10,.13,-.11],[-.50,.80,-.55],.46);
-arrow(K.chest,[.03,.11,-.13],[-.10,.65,-.75],.50);
-arrow(K.chest,[.11,.14,-.11],[.45,.70,-.55],.48);
-arrow(K.chest,[.17,.08,-.09],[.90,.40,-.30],.46);
-arrow(K.chest,[.15,-.02,-.09],[.85,.15,-.50],.42);
-arrow(K.chest,[-.12,.10,.10],[-.80,.45,.42],.26);
-arrow(K.arm[0].fo,[.03,-.12,.02],[.75,-.55,.35],.28);
-arrow(K.leg[1].th,[-.05,-.17,.08],[-.35,.55,.75],.24);
 K.shield.scale.setScalar(0);                    // this knight carries no shield
 K.bones.forEach(seal); seal(K.shield); seal(K.sword); seal(K.scabbard);
 K.chest.add(K.shield); K.arm[1].hand.add(K.sword);
@@ -2339,6 +2421,7 @@ function moveHero(dt){
 const legs=[0,0], wind={x:0,z:0,s:0};
 const groundAt=(x,z)=>{ const w=walkH(x,z,hero.y+.3); return w<-.02?-9:w; };
 const Q1=new THREE.Quaternion(), Q2=new THREE.Quaternion(), EU=new THREE.Euler(), sole=new THREE.Vector3();
+const QA=new THREE.Quaternion(), QB=new THREE.Quaternion();
 function animateHero(dt,t){
   hero.swim=damp(hero.swim,hero.swimming?1:0,hero.swimming?3.5:5,dt);
   const sw=hero.swim, g=1-sw, sp=hero.speed;
@@ -2357,9 +2440,9 @@ function animateHero(dt,t){
     let thigh=th-run*.12, knee=.04+lift*lerp(.85,1.45,run)*walking+run*.15, ankle=-(thigh+knee)*.72;
     thigh=lerp(thigh,i?-.25:-.75,j); knee=lerp(knee,i?.55:1.15,j); ankle=lerp(ankle,.1,j);
     // legs in water: flutter kick ahead, a slow egg-beater when holding still
-    const kick=Math.sin(t*(7+sp*1.2)+i*Math.PI), beat=t*3.2+i*Math.PI;
-    const wth=lerp(-.35+Math.sin(beat)*.35, .10+kick*.34, move), wkn=lerp(.75+Math.cos(beat)*.35, .22+Math.max(0,-kick)*.45, move);
-    thigh=lerp(thigh,wth,sw); knee=lerp(knee,wkn,sw); ankle=lerp(ankle,.55,sw);
+    const kick=Math.sin(t*9+i*Math.PI), beat=t*3.2+i*Math.PI;
+    const wth=lerp(-.35+Math.sin(beat)*.35, .05+kick*.28, move), wkn=lerp(.75+Math.cos(beat)*.35, .12+Math.max(0,-kick)*.45, move);
+    thigh=lerp(thigh,wth,sw); knee=lerp(knee,wkn,sw); ankle=lerp(ankle,lerp(.45,.9,move),sw);
     set(l.th,thigh,0,l.sx*(.025+sw*tread*.22)); set(l.kn,knee); set(l.ft,ankle,l.sx*.10);
     legs[i]=thigh;
   });
@@ -2375,23 +2458,30 @@ function animateHero(dt,t){
   set(K.neck,-lean*.5-prone*.35);
   set(K.head,-lean*.4-prone*.42+Math.sin(t*.37)*.02*(1-move), Math.sin(t*.23)*.12*(1-walking)*g - (sw>.5?Math.sin(p)*.12*move:0));
 
-  // arms: the right swings with the sword, the left holds the shield
-  const cyc=p*.9, fast=clamp((sp-1.7)/.7,0,1);
+  // arms: both swing naturally on land; in the water, front crawl ahead and sculling when still
+  const stroke=p*.85, roll=-Math.sin(stroke)*.36*move*sw, entries=[];
   K.arm.forEach((a,i)=>{
     const right=i===1, k=right?1:-1;
-    let sx=right? s*.42*walking-.06-run*.15 : -s*.22*walking-.20-run*.15;
-    let sz=a.sx*(right?.17:.20), el=right? -.30-Math.max(0,-s)*.3*walking-run*.55 : -.92-run*.25, wr=0;
+    let sx=k*s*.42*walking-.06-run*.15;
+    let sz=a.sx*.18, el=-.30-Math.max(0,-k*s)*.3*walking-run*.55;
     sx=lerp(sx,sx-.5,j); sz=lerp(sz,a.sx*.55,j);
-    // strokes: breaststroke at an easy pace, crawl when sprinting
-    const br=Math.sin(cyc), bc=Math.cos(cyc);
-    const bsx=-2.25+br*.85, bsz=a.sx*(.35+Math.max(0,bc)*.75), bel=-.25-Math.max(0,-br)*1.25;
-    const ph=(cyc*1.25+i*Math.PI)%6.2832, csx=-ph, csz=a.sx*(.28+Math.max(0,-Math.sin(ph))*.35), cel=-.25-Math.max(0,Math.sin(ph))*1.0;
-    const tsx=-.55+Math.sin(t*2.4+i)*.22, tsz=a.sx*(.95+Math.sin(t*2.4+i*2)*.28), tel=-.75+Math.cos(t*2.4+i)*.3;
-    let wx=lerp(bsx,csx,fast), wz=lerp(bsz,csz,fast), we=lerp(bel,cel,fast);
-    wx=lerp(tsx,wx,move); wz=lerp(tsz,wz,move); we=lerp(tel,we,move);
-    if(sw>.001){ sx=sx+angleDiff(wx,sx)*sw; sz=lerp(sz,wz,sw); el=lerp(el,we,sw); }
-    set(a.up,sx,0,sz); set(a.el,el); set(a.hand,wr,right?lerp(-.1,0,sw):0,0);
-    set(a.paul, clamp(angleDiff(sx,0),-1.1,.6)*.34, 0, sz*.45);
+    set(a.up,sx,0,sz); set(a.el,el);
+    const ph=stroke+i*Math.PI, m=((ph%6.2832)+6.2832)%6.2832, pull=m<Math.PI?Math.sin(m):0, rec=m<Math.PI?0:-Math.sin(m);
+    if(sw>.001){
+      const scull=Math.sin(t*2.6), tsx=-.75+Math.cos(t*2.6)*.12, tsz=a.sx*(.80+scull*.32), tel=-.85+Math.cos(t*2.6)*.22;
+      QA.setFromEuler(EU.set(tsx,0,tsz,'XYZ'));
+      QB.setFromEuler(EU.set(m-Math.PI,0,a.sx*(.14+pull*.10+rec*.80),'XYZ'));
+      a.up.quaternion.slerp(QA.slerp(QB,move),sw);
+      set(a.el,lerp(el,lerp(tel,-.10-pull*.55-rec*1.45,move),sw));
+    }
+    const beat=Math.floor(ph/6.2832); if(beat!==a.beat){ a.beat=beat; if(sw>.9&&move>.6) entries.push(a.hand); }
+    set(a.hand, right?-.1*g:0, -a.sx*1.45*sw, 0);
+    set(a.paul, lerp(clamp(angleDiff(sx,0),-1.1,.6)*.34, rec*.28-.12, sw), 0, a.sx*lerp(.08,.06+rec*.3,sw));
+    // fingers: fist on the sword, relaxed when free, together and flat in the water
+    const grip=right && !(hero.sheathed||sw>.45);
+    const want=hero.kneelK>.3?[.22,.85,.1]: grip?[1.40,1.50,.75]: sw>.45?[.06,.10,.05]: [lerp(.28,.85,run),lerp(.42,.95,run),lerp(.2,.5,run)];
+    for(let n=0;n<3;n++) a.curl[n]=damp(a.curl[n],want[n],10,dt);
+    a.f1.rotation.z=-a.sx*a.curl[0]; a.f2.rotation.z=-a.sx*a.curl[1]; a.th.rotation.set(a.curl[2]*.45,0,-a.sx*a.curl[2]*.6);
   });
 
   // the kneel: both knees down, open claws raised, head a little bowed
@@ -2405,9 +2495,10 @@ function animateHero(dt,t){
   }
 
   // the whole body tips forward to swim, and floats so the head stays out
-  K.hips.rotation.x=prone;
+  K.hips.rotation.x=prone; K.hips.rotation.y=lerp(K.hips.rotation.y,roll,sw);
+  K.head.rotation.y+=(-roll*.6+Math.max(0,-Math.sin(stroke))*.6*move)*sw;   // turns to breathe
   const bob=Math.sin(t*2.1)*.035;
-  const swimHipY=-hero.y+lerp(-.50,-.07,move)+bob+Math.abs(Math.sin(cyc))*.04*move;
+  const swimHipY=-hero.y+lerp(-.50,-.04,move)+bob+Math.abs(Math.sin(stroke))*.02*move;
   K.hips.position.set(Math.sin(p)*.018*walking, lerp(.96,swimHipY,sw), 0);
   K.root.updateMatrixWorld(true);
   // keep the lowest sole on the ground
@@ -2420,7 +2511,7 @@ function animateHero(dt,t){
   // weapons: drawn in the hand, or put away for swimming
   const stow=hero.sheathed||sw>.45||hero.kneelK>.3, stowShield=sw>.45;
   if(stow){ if(K.sword.parent!==K.hips){ K.hips.add(K.sword); K.sword.position.set(.211,.138,-.001); K.sword.rotation.set(.48+Math.PI,0,-.20,'XYZ'); K.sword.quaternion.copy(K.scabbard.quaternion).multiply(Q1.setFromEuler(EU.set(Math.PI,0,0))); K.sword.position.set(0,.108,0).applyQuaternion(K.scabbard.quaternion).add(K.scabbard.position); } }
-  else { const hand=K.arm[1].hand; if(K.sword.parent!==hand){ hand.add(K.sword); K.sword.position.set(0,-.058,.004); } K.sword.rotation.set(2.05+s*.10*walking+run*.35+j*.2, 0, -.10); }
+  else { const hand=K.arm[1].hand; if(K.sword.parent!==hand){ hand.add(K.sword); K.sword.position.set(.022,-.064,.004); } K.sword.rotation.set(2.05+s*.10*walking+run*.35+j*.2, 0, -.10); }
   hero.visorK=damp(hero.visorK,hero.visor?1:0,9,dt); K.visor.rotation.x=-hero.visorK*1.05;
   K.root.updateMatrixWorld(true);
   if(stowShield){
@@ -2435,6 +2526,7 @@ function animateHero(dt,t){
     K.shield.rotation.set(lean*.8+s*.05*walking, .66+s*.10*walking, -.06-s*.04*walking);
   }
   K.root.updateMatrixWorld(true); syncBones();
+  for(const h of entries){ h.getWorldPosition(_v); splash(_v.x,_v.z,9,.8); ripple(_v.x,_v.z,.8); }
   wind.x=Math.sin(t*.53)*.55+.65; wind.z=Math.sin(t*.71+2)*.35+.18; wind.s=.45+.3*Math.sin(t*.9)+sp*.22;
 }
 
