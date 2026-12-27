@@ -1,0 +1,5 @@
+Put MP3 files here with these exact names:
+
+swing  bow  arrow  tiger  roar  cub  deer  boar  wolf  bear  horse
+
+Example: swing.mp3. Missing files stay silent.

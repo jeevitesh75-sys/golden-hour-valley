@@ -1,0 +1,10 @@
+Put your AI videos here with these exact names:
+
+intro.mp4     opening shot
+attack.mp4    after you kill the tigress
+cub.mp4       picking up the cub
+grows.mp4     the cub grows up
+finisher.mp4  the bear falls
+fallen.mp4    when you lose (optional)
+
+MP4 (H.264). A missing file just shows a title card.

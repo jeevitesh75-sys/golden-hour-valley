@@ -47,8 +47,8 @@ import * as THREE from 'three';
 Object.assign(window,{GLTFLoader,DRACOLoader,THREE});
 window.GHV=[];
 const load=src=>new Promise((ok,no)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>no(new Error('missing file: '+src)); document.head.appendChild(s); });
-for(const n of ["khead","snd-step","snd-wade","snd-swim","snd-nature","snd-cart","glb-tiger","glb-tower","glb-camp","glb-horse","glb-cart","kbin"]) await load('assets/'+n+'.js');
-for(const n of ["1-core","2-land","3-shaders","4-forest-meadow","6-knight","7-chariot","8-animals","9-game"]) await load('js/'+n+'.js');
+for(const n of ["khead","snd-step","snd-wade","snd-swim","snd-nature","snd-cart","glb-tiger","glb-tower","glb-camp","glb-horse","glb-deer","glb-boar","glb-wolf","glb-bear","glb-cub","glb-bow","glb-cart","kbin"]) await load('assets/'+n+'.js');
+for(const n of ["1-core","2-land","3-shaders","4-forest-meadow","6-knight","7-chariot","8-animals","8b-hunt","9-game"]) await load('js/'+n+'.js');
 for(const part of GHV) await part();
 </script>
 </body>
